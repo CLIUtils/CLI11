@@ -2801,31 +2801,32 @@ CLI11_INLINE void retire_option(App &app, const std::string &option_name) { reti
 namespace FailureMessage {
 
 /// Levenshtein distance function for suggesting valid subcommands when an incorrect one is given
-CLI11_INLINE std::size_t edit_distance(const std::string &a, const std::string &b) {
-    std::vector<std::size_t> prev(b.size() + 1);
-    std::vector<std::size_t> curr(b.size() + 1);
+CLI11_INLINE size_t levenshtein_score(std::vector<size_t> &scores, std::string &s1, std::string &s2) {
+    scores.clear();
+    // We intersperse the two lists for data locality. [(0,0), (1,0), (0,1), (1,1), ...]
+    scores.reserve((s2.length() + 1) * 2);
+    size_t idx0 = 1;
+    size_t idx1 = 0;
 
-    for(std::size_t j = 0; j <= b.size(); ++j) {
-        prev[j] = j;
+    for(size_t i{0}; i <= s2.length(); i++) {
+        scores[i * 2] = i;
     }
 
-    for(std::size_t i = 1; i <= a.size(); ++i) {
-        curr[0] = i;
-
-        for(std::size_t j = 1; j <= b.size(); ++j) {
-            std::size_t cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
-
-            curr[j] = (std::min)({
-                prev[j] + 1,
-                curr[j - 1] + 1,
-                prev[j - 1] + cost
-            });
+    for(size_t i = 1; i <= s1.length(); i++) {
+        scores[idx0] = i;
+        for(size_t j = 1; j <= s2.length(); j++) {
+            scores[(2 * j) + idx0] =
+                std::min({/* Insertion Cost */
+                          scores[2 * j + idx1] + 1,
+                          /* Deletion Cost */
+                          scores[2 * (j - 1) + idx0] + 1,
+                          /* Substitution Cost */
+                          scores[2 * (j - 1) + idx1] + static_cast<size_t>(s1[i - 1] != s2[j - 1])});
         }
-
-        prev.swap(curr);
+        std::swap(idx0, idx1);
     }
 
-    return prev[b.size()];
+    return scores[(s2.length() * 2) - idx1];
 }
 
 /// Determine a recommended command when an incorrect one is given. Uses \ref edit_distance
@@ -2842,33 +2843,27 @@ CLI11_INLINE std::string suggest(const App *app, const Error &e) {
         return message;
     }
 
-    const std::string &unknown = extras.front();
+    std::string &given_arg = extras.front();
 
     // Skip options and very short strings.
-    if(unknown.size() < 3 || unknown[0] == '-') {
+    if(given_arg.size() < 3 || given_arg[0] == '-') {
         return message;
     }
 
-    std::size_t best_distance = 3;
-    std::string best_match;
-
-    // Check all registered subcommands.
-    for(const auto *sub : app->get_subcommands(nullptr)) {
-        if(sub->get_disabled() || sub->get_name().empty()) {
-            continue;
-        }
-
-        const std::string &name = sub->get_name();
-        std::size_t distance = edit_distance(unknown, name);
-
-        if(distance < best_distance) {
-            best_distance = distance;
-            best_match = name;
+    size_t currentScore = std::numeric_limits<int>::max();
+    std::vector<size_t> buffer{};
+    std::string suggestion{};
+    for(auto &subcommand : app->get_subcommands(nullptr)) {
+        auto dictEntry = subcommand->get_name();
+        size_t distance = levenshtein_score(buffer, given_arg, dictEntry);
+        if(distance < currentScore) {
+            currentScore = distance;
+            suggestion = dictEntry;
         }
     }
 
-    if(!best_match.empty()) {
-        message += "Did you mean '" + best_match + "'?\n";
+    if(!suggestion.empty()) {
+        message += "Did you mean '" + suggestion + "'?\n";
     }
 
     return message;
@@ -2891,9 +2886,6 @@ CLI11_INLINE std::string simple(const App *app, const Error &e) {
 
     return header;
 }
-
-
-
 
 CLI11_INLINE std::string help(const App *app, const Error &e) {
     std::string header = std::string("ERROR: ") + e.get_name() + ": " + e.what() + "\n";
