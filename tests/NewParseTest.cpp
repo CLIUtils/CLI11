@@ -668,6 +668,14 @@ TEST_CASE("Issue984: direct argument counts are preserved", "[issue984]") {
     CHECK(minimum.get_details().count == 3);
     CHECK(minimum.get_details().received == 1);
     CHECK(std::string(minimum.what()) == "Expected at least 3 arguments to --numbers, got 1");
+
+    // Legacy constructor has no structured information
+    const Mismatch legacy("Original message");
+    CHECK(legacy.get_details().reason == Mismatch::Reason::Unknown);
+    CHECK_FALSE(legacy.get_details().has_count);
+    CHECK_FALSE(legacy.get_details().has_received);
+    CHECK(std::string(legacy.what()) == "Original message");
+
 }
 
 TEST_CASE("Issue984: AtLeast and AtMost preserve limits", "[issue984]") {
@@ -692,6 +700,15 @@ TEST_CASE("Issue984: AtLeast and AtMost preserve limits", "[issue984]") {
     CHECK(many.has_received);
     CHECK(many.received == 5);
     CHECK(std::string(too_many.what()) == "--numbers: At most 3 required but received 5");
+
+    // FlagOverride has no argument-count information
+    const auto flag = Mismatch::FlagOverride("--verbose");
+    const auto &flag_details = flag.get_details();
+    CHECK(flag_details.reason == Mismatch::Reason::FlagOverride);
+    CHECK(flag_details.option_name == "--verbose");
+    CHECK_FALSE(flag_details.has_count);
+    CHECK_FALSE(flag_details.has_received);
+    CHECK(std::string(flag.what()) == "--verbose was given a disallowed flag override");
 }
 
 TEST_CASE("Issue984: typed errors preserve their type context", "[issue984]") {
@@ -716,24 +733,6 @@ TEST_CASE("Issue984: typed errors preserve their type context", "[issue984]") {
     CHECK(partial_details.type_name == "INT");
     CHECK_FALSE(partial_details.has_received);
     CHECK(std::string(partial.what()) == "--point: INT only partially specified: 2 required for each element");
-}
-
-TEST_CASE("Issue984: unavailable information is not mistaken for zero", "[issue984]") {
-    using Mismatch = CLI::ArgumentMismatch;
-
-    const auto flag = Mismatch::FlagOverride("--verbose");
-    const auto &flag_details = flag.get_details();
-    CHECK(flag_details.reason == Mismatch::Reason::FlagOverride);
-    CHECK(flag_details.option_name == "--verbose");
-    CHECK_FALSE(flag_details.has_count);
-    CHECK_FALSE(flag_details.has_received);
-    CHECK(std::string(flag.what()) == "--verbose was given a disallowed flag override");
-
-    const Mismatch legacy("Original message");
-    CHECK(legacy.get_details().reason == Mismatch::Reason::Unknown);
-    CHECK_FALSE(legacy.get_details().has_count);
-    CHECK_FALSE(legacy.get_details().has_received);
-    CHECK(std::string(legacy.what()) == "Original message");
 }
 
 TEST_CASE_METHOD(TApp, "Issue984: real parsing error preserves context", "[issue984]") {
@@ -764,17 +763,6 @@ TEST_CASE_METHOD(TApp, "Issue984: real parsing error preserves context", "[issue
     }
 }
 
-TEST_CASE("Issue984: application can format a message without parsing what", "[issue984]") {
-    const auto error = CLI::ArgumentMismatch::AtLeast("--numbers", 3, 1);
-    const auto &details = error.get_details();
-
-    const std::string custom_message =
-        "Please supply at least " + std::to_string(details.count) +
-        " values for " + details.option_name +
-        "; you gave " + std::to_string(details.received) + ".";
-
-    CHECK(custom_message == "Please supply at least 3 values for --numbers; you gave 1.");
-}
 
 //Test that shows applications can access information to produce custom messages
 TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
@@ -811,5 +799,120 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
         CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
         CHECK(out.str().empty());
         CHECK(err.str() == "Please provide at least 3 numbers for --numbers. You provided only 1.\n");
+    }
+}
+
+// Next 5 tests Below are for testing ConversionError
+// ConversionError also retains error context for custom formatting.
+
+TEST_CASE("Issue984: ConversionError retains invalid value", "[issue984]") {
+    using Conversion = CLI::ConversionError;
+    const Conversion error("abc", "--age");
+    const auto &details = error.get_details();
+
+    CHECK(details.reason == Conversion::Reason::ValueNotAllowed);
+    CHECK(details.option_name == "--age");
+    CHECK(details.has_invalid_value);
+    CHECK(details.invalid_value == "abc");
+    CHECK_FALSE(details.has_input_values);
+    CHECK(std::string(error.what()) == "The value abc is not an allowed value for --age");
+    CHECK(error.get_exit_code() == static_cast<int>(CLI::ExitCodes::ConversionError));
+}
+
+TEST_CASE("Issue984: ConversionError retains a vector of inputs", "[issue984]") {
+    using Conversion = CLI::ConversionError;
+    const std::vector<std::string> inputs{"abc", "def"};
+    const Conversion error("--values", inputs);
+    const auto &details = error.get_details();
+
+    CHECK(details.reason == Conversion::Reason::FailedConversion);
+    CHECK(details.option_name == "--values");
+    CHECK(details.has_input_values);
+    CHECK(details.input_values == inputs);
+    CHECK_FALSE(details.has_invalid_value);
+    CHECK(std::string(error.what()).find("Could not convert: --values = ") == 0);
+
+    // The presence flag stays true even if the supplied input vector was empty.
+    const Conversion empty("--values", std::vector<std::string>{});
+    CHECK(empty.get_details().has_input_values);
+    CHECK(empty.get_details().input_values.empty());
+}
+
+TEST_CASE("Issue984: ConversionError factory reasons and legacy constructor", "[issue984]") {
+    using Conversion = CLI::ConversionError;
+
+    const auto flag_error = Conversion::TooManyInputsFlag("--verbose");
+    CHECK(flag_error.get_details().reason == Conversion::Reason::TooManyInputsFlag);
+    CHECK(flag_error.get_details().option_name == "--verbose");
+    CHECK_FALSE(flag_error.get_details().has_invalid_value);
+    CHECK_FALSE(flag_error.get_details().has_input_values);
+    CHECK(std::string(flag_error.what()) == "--verbose: too many inputs for a flag");
+
+    const auto boolean_error = Conversion::TrueFalse("--enabled");
+    CHECK(boolean_error.get_details().reason == Conversion::Reason::TrueFalse);
+    CHECK(boolean_error.get_details().option_name == "--enabled");
+    CHECK(std::string(boolean_error.what()) == "--enabled: Should be true/false or a number");
+
+    const Conversion message_only("Existing message");
+    CHECK(message_only.get_details().reason == Conversion::Reason::Unknown);
+    CHECK(message_only.get_details().option_name.empty());
+    CHECK_FALSE(message_only.get_details().has_invalid_value);
+    CHECK_FALSE(message_only.get_details().has_input_values);
+    CHECK(std::string(message_only.what()) == "Existing message");
+}
+
+TEST_CASE_METHOD(TApp, "Issue984: real ConversionError retains inputs", "[issue984]") {
+    int age = 0;
+    app.add_option("--age", age);
+    args = {"--age", "abc"};
+
+    try {
+        run();
+        FAIL("Expected a ConversionError");
+    } catch(const CLI::ConversionError &error) {
+        const auto &details = error.get_details();
+        CHECK(details.reason == CLI::ConversionError::Reason::FailedConversion);
+        CHECK(details.option_name == "--age");
+        REQUIRE(details.has_input_values);
+        REQUIRE(details.input_values.size() == 1);
+        CHECK(details.input_values[0] == "abc");
+        CHECK_FALSE(details.has_invalid_value);
+        CHECK(error.get_exit_code() == static_cast<int>(CLI::ExitCodes::ConversionError));
+    }
+}
+
+TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue984]") {
+    CLI::App app{"Issue984 conversion integration test"};
+    int age = 0;
+    app.add_option("--age", age);
+
+    bool formatter_called = false;
+    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
+        formatter_called = true;
+        const auto *conversion = dynamic_cast<const CLI::ConversionError *>(&error);
+        if(conversion != nullptr) {
+            const auto &details = conversion->get_details();
+            if(details.reason == CLI::ConversionError::Reason::FailedConversion &&
+               details.has_input_values && details.input_values.size() == 1) {
+                return std::string("Invalid input '") + details.input_values[0] + "' for " +
+                       details.option_name + ". Please enter a valid number.\n";
+            }
+        }
+        return CLI::FailureMessage::simple(current_app, error);
+    });
+
+    const char *argv[] = {"issue984-conversion-demo", "--age", "abc"};
+    try {
+        app.parse(3, argv);
+        FAIL("Expected a CLI::ConversionError");
+    } catch(const CLI::ConversionError &error) {
+        std::ostringstream out;
+        std::ostringstream err;
+        const int exit_code = app.exit(error, out, err);
+
+        CHECK(formatter_called);
+        CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ConversionError));
+        CHECK(out.str().empty());
+        CHECK(err.str() == "Invalid input 'abc' for --age. Please enter a valid number.\n");
     }
 }

@@ -206,15 +206,56 @@ class FileError : public ParseError {
 class ConversionError : public ParseError {
     CLI11_ERROR_DEF(ParseError, ConversionError)
     CLI11_ERROR_SIMPLE(ConversionError)
+
+  public:
+    /// Identifies which conversion-error path produced this exception.
+    /// Unknown is used for constructors that only receive a finished message.
+    enum class Reason { Unknown, ValueNotAllowed, FailedConversion, TooManyInputsFlag, TrueFalse };
+
+    /// Information available when the conversion error was created.
+    /// An empty invalid_value or input_values collection can itself be valid input,
+    /// so availability flags distinguish these from information not provided.
+    struct Details {
+        Reason reason{Reason::Unknown};
+        std::string option_name{};
+        std::string invalid_value{};
+        bool has_invalid_value{false};
+        std::vector<std::string> input_values{};
+        bool has_input_values{false};
+    };
+
+  private:
+    Details details_{};
+
+  public:
+    /// Read conversion context without parsing the message returned by what().
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
+
     ConversionError(std::string member, std::string name)
-        : ConversionError("The value " + member + " is not an allowed value for " + name) {}
+        : ConversionError("The value " + member + " is not an allowed value for " + name) {
+        details_.reason = Reason::ValueNotAllowed;
+        details_.option_name = std::move(name);
+        details_.invalid_value = std::move(member);
+        details_.has_invalid_value = true;
+    }
     ConversionError(std::string name, std::vector<std::string> results)
-        : ConversionError("Could not convert: " + name + " = " + detail::join(results)) {}
+        : ConversionError("Could not convert: " + name + " = " + detail::join(results)) {
+        details_.reason = Reason::FailedConversion;
+        details_.option_name = std::move(name);
+        details_.input_values = std::move(results);
+        details_.has_input_values = true;
+    }
     static ConversionError TooManyInputsFlag(std::string name) {
-        return ConversionError(name + ": too many inputs for a flag");
+        ConversionError error(name + ": too many inputs for a flag");
+        error.details_.reason = Reason::TooManyInputsFlag;
+        error.details_.option_name = std::move(name);
+        return error;
     }
     static ConversionError TrueFalse(std::string name) {
-        return ConversionError(name + ": Should be true/false or a number");
+        ConversionError error(name + ": Should be true/false or a number");
+        error.details_.reason = Reason::TrueFalse;
+        error.details_.option_name = std::move(name);
+        return error;
     }
 };
 
