@@ -183,7 +183,8 @@ struct CompletionLine {
     std::size_t kept{0};  // cppcheck-suppress unusedStructMember
 };
 
-/// Split a line as bash does. `point` is the byte offset of the cursor (COMP_POINT) and `breaks` is COMP_WORDBREAKS.
+/// Split a line as bash does. `point` is the byte offset of the cursor, which the script works out from COMP_POINT,
+/// and `breaks` is COMP_WORDBREAKS.
 CLI11_INLINE CompletionLine split_completion_line(const std::string &line,
                                                   std::size_t point,
                                                   const std::string &breaks);

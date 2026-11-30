@@ -110,13 +110,13 @@ CLI11_COMPLETE=bash CLI11_COMPLETE_PROTO=1 CLI11_COMPLETE_LINE='myprog st' \
   myprog --cli11-complete
 ```
 
-| Variable                | Example     | Meaning                                                                                                  |
-| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `CLI11_COMPLETE`        | `bash`      | The shell to answer for. Setting it is what makes the run a completion request rather than a normal one. |
-| `CLI11_COMPLETE_PROTO`  | `1`         | The version of the reply format the script was generated for.                                            |
-| `CLI11_COMPLETE_LINE`   | `myprog st` | The line as typed (`COMP_LINE`).                                                                         |
-| `CLI11_COMPLETE_POINT`  | `9`         | The byte offset of the cursor in the line (`COMP_POINT`).                                                |
-| `CLI11_COMPLETE_BREAKS` |             | The characters readline breaks a word at (`COMP_WORDBREAKS`).                                            |
+| Variable                | Example     | Meaning                                                                                                                    |
+| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `CLI11_COMPLETE`        | `bash`      | The shell to answer for. Setting it is what makes the run a completion request rather than a normal one.                   |
+| `CLI11_COMPLETE_PROTO`  | `1`         | The version of the reply format the script was generated for.                                                              |
+| `CLI11_COMPLETE_LINE`   | `myprog st` | The line as typed (`COMP_LINE`).                                                                                           |
+| `CLI11_COMPLETE_POINT`  | `9`         | The byte offset of the cursor in the line. bash 4.3 and later count `COMP_POINT` in characters, so the script converts it. |
+| `CLI11_COMPLETE_BREAKS` |             | The characters readline breaks a word at (`COMP_WORDBREAKS`).                                                              |
 
 The program splits the line into words itself and removes the quotes and the
 escapes. bash 4 splits its `COMP_WORDS` at each break character and bash 3.2

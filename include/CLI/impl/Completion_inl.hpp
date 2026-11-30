@@ -444,8 +444,14 @@ CLI11_INLINE std::string completion_script_bash(const std::string &program_name,
     # bash 3.2 does not. The line goes in the environment, not as arguments. A program that does not answer (older
     # than this script, or with completion off) must not run the line. The one argument is for such a program to
     # reject. With no arguments it could run a default command. MSYS must not convert a line that starts with a path.
+    # The program reads the cursor as a byte offset. bash 4.3 and later count COMP_POINT in characters.
+    local point=${COMP_POINT-}
+    if [[ -n ${point} ]] && (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403 )); then
+        local before=${COMP_LINE:0:point}
+        point=$(LC_ALL=C; printf '%s' "${#before}")
+    fi
     response=$(
-        export @ENV@=bash @ENV@_PROTO=@PROTO@ @ENV@_LINE="${COMP_LINE-}" @ENV@_POINT="${COMP_POINT-}"
+        export @ENV@=bash @ENV@_PROTO=@PROTO@ @ENV@_LINE="${COMP_LINE-}" @ENV@_POINT="${point}"
         export @ENV@_BREAKS="${COMP_WORDBREAKS-}" MSYS2_ENV_CONV_EXCL="@ENV@_${MSYS2_ENV_CONV_EXCL:+;${MSYS2_ENV_CONV_EXCL}}"
         "${program}" --cli11-complete 2>/dev/null
     )

@@ -38,6 +38,12 @@ run() { # run <terminal width> <comp_cword> <expected COMPREPLY> <word>...
             fi
         done
     fi
+    # The offsets here count characters, as bash 4.3 and later do. Earlier versions count bytes.
+    if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 403 )); then
+        local before=${COMP_LINE:0:COMP_POINT}
+        local COMP_POINT
+        COMP_POINT=$(LC_ALL=C; printf '%s' "${#before}")
+    fi
     COMPREPLY=()
     _cli11_complete_completion
     local got="${COMPREPLY[*]-}"
@@ -232,6 +238,29 @@ COMP_WORDBREAKS=${COMP_WORDBREAKS//=/}
 expect 1 "--level=fast" "--level=f"
 expect 1 "--image=alpine:3.19 --image=alpine:3.20" "--image=alpine:"
 COMP_WORDBREAKS=${saved_breaks}
+
+# A character of more than one byte before the cursor. Characters and bytes differ only in a UTF-8 locale.
+saved_lc_all=${LC_ALL-}
+utf8=""
+e_acute=$'\xc3\xa9'
+for locale_name in C.UTF-8 en_US.UTF-8 C.utf8; do
+    LC_ALL=${locale_name}
+    if (( ${#e_acute} == 1 )); then
+        utf8=${locale_name}
+        break
+    fi
+done 2> /dev/null
+if [[ -n ${utf8} ]]; then
+    expect 4 "fast slow" "--tag" "${e_acute}" "--level" ""
+    expect 4 "fast" "${e_acute}" "--level" "=" "f"
+else
+    echo "skip: no UTF-8 locale"
+fi
+if [[ -n ${saved_lc_all} ]]; then
+    LC_ALL=${saved_lc_all}
+else
+    unset LC_ALL
+fi
 
 # The command word arrives as typed, so the script has to expand it as the shell would before it can run it
 real=${prog}
