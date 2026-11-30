@@ -1257,7 +1257,7 @@ class App {
     bool _process_config_file(const std::string &config_file, bool throw_error);
 
     /// Get envname options if not yet passed. Runs on *all* subcommands.
-    void _process_env();
+    void _process_env(bool deferred_only = false);
 
     /// Process callbacks. Runs on *all* subcommands.
     void _process_callbacks(CallbackPriority priority);

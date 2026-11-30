@@ -674,7 +674,7 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                 }
 
                 // Cached fallback values are not supplied input. Export them only when defaults are requested.
-                auto results = opt->count() > 0 ? opt->reduced_results() : results_t{};
+                auto results = !opt->default_val_deferred_ || opt->count() > 0 ? opt->reduced_results() : results_t{};
                 if(results.size() > 1 && opt->get_multi_option_policy() == CLI::MultiOptionPolicy::Reverse) {
                     std::reverse(results.begin(), results.end());
                 }

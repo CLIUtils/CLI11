@@ -296,7 +296,7 @@ class Option : public OptionBase<Option> {
     std::string default_str_{};
 
     /// Whether an unused option has a default value to process during parsing
-    bool default_val_set_{false};
+    bool default_val_deferred_{false};
 
     /// Unprocessed default input retained across parses, separate from supplied values
     results_t default_results_{};
@@ -436,7 +436,8 @@ class Option : public OptionBase<Option> {
     /// The status of force_callback
     CLI11_NODISCARD bool get_force_callback() const { return force_callback_; }
 
-    /// Control whether parsing runs the callback to assign the default value.
+    /// Control whether setting a default runs the callback to assign its value.
+    /// Deferred defaults run this callback during parsing instead.
     /// This is controlled automatically but can be manipulated by the user.
     Option *run_callback_for_default(bool value = true) {
         run_callback_for_default_ = value;
@@ -709,7 +710,7 @@ class Option : public OptionBase<Option> {
     /// Get the results as a specified type
     template <typename T> void results(T &output) const {
         bool retval = false;
-        if(default_val_set_ && results_.empty() && !proc_results_.empty()) {
+        if(default_val_deferred_ && results_.empty() && !proc_results_.empty()) {
             // Reuse a processed default without invalidating bound views or applying transforms again.
             retval = detail::lexical_conversion<T, T>(proc_results_, output);
         } else if(current_option_state_ >= option_state::reduced || (results_.size() == 1 && validators_.empty())) {
@@ -794,25 +795,79 @@ class Option : public OptionBase<Option> {
     /// Set the default value string representation (does not change the contained value)
     Option *default_str(std::string val) {
         default_str_ = std::move(val);
-        default_val_set_ = false;
-        default_results_.clear();
-        if(results_.empty()) {
-            proc_results_.clear();
-            current_option_state_ = option_state::parsing;
+        if(default_val_deferred_) {
+            default_val_deferred_ = false;
+            default_results_.clear();
+            if(results_.empty()) {
+                proc_results_.clear();
+                current_option_state_ = option_state::parsing;
+            }
         }
         return this;
     }
 
-    /// Store a default value for validation and, if appropriate, assignment when no input supplies this option.
-    /// Only available for types that can be converted to a string.
+    /// Set the default value and validate the results and run the callback if appropriate to set the value into the
+    /// bound value only available for types that can be converted to a string
     template <typename X> Option *default_val(const X &val) {
+        std::string val_str = detail::value_string(val);
+        auto old_option_state = current_option_state_;
+        const bool deferred = default_val_deferred_;
+        default_val_deferred_ = false;
+        results_t old_processed;
+        if(deferred && results_.empty()) {
+            old_processed = std::move(proc_results_);
+        }
+        results_t old_results{std::move(results_)};
+        results_.clear();
+        try {
+            add_result(val_str);
+            // if trigger_on_result_ is set the callback already ran
+            if(run_callback_for_default_ && !trigger_on_result_) {
+                run_callback();  // run callback sets the state, we need to reset it again
+                current_option_state_ = option_state::parsing;
+            } else {
+                _validate_results(results_);
+                current_option_state_ = old_option_state;
+            }
+        } catch(const ConversionError &err) {
+            // this should be done
+            results_ = std::move(old_results);
+            current_option_state_ = old_option_state;
+            default_val_deferred_ = deferred;
+            if(deferred && results_.empty()) {
+                proc_results_ = std::move(old_processed);
+            }
+
+            throw ConversionError(
+                get_name(), std::string("given default value(\"") + val_str + "\") produces an error : " + err.what());
+        } catch(...) {
+            results_ = std::move(old_results);
+            current_option_state_ = old_option_state;
+            default_val_deferred_ = deferred;
+            if(deferred && results_.empty()) {
+                proc_results_ = std::move(old_processed);
+            }
+            throw;
+        }
+        results_ = std::move(old_results);
+        default_str_ = std::move(val_str);
+        default_results_.clear();
+        return this;
+    }
+
+    /// Register a fallback for validation and assignment during parsing, only when no input supplies this option.
+    /// Does not validate, transform, or assign at registration. Each parse starts from the original value.
+    /// Replaces a previous default. default_val(), default_str(), and capture_default_str() cancel this mode.
+    /// If registered after default processing (for example, in an App callback), applies on the next parse.
+    /// Only available for types that can be converted to a string.
+    template <typename X> Option *default_val_deferred(const X &val) {
         default_str_ = detail::value_string(val);
         default_results_ = {default_str_};
         if(results_.empty()) {
             proc_results_.clear();
             current_option_state_ = option_state::parsing;
         }
-        default_val_set_ = true;
+        default_val_deferred_ = true;
         return this;
     }
 
@@ -820,6 +875,9 @@ class Option : public OptionBase<Option> {
     CLI11_NODISCARD std::string get_type_name() const;
 
   private:
+    /// Process an explicitly deferred default or its overriding input
+    void _run_callback_deferred();
+
     /// Run the results through the Validators
     void _validate_results(results_t &res) const;
 

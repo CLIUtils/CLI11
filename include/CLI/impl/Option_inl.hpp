@@ -345,19 +345,52 @@ Option::get_name(bool positional, bool all_options, bool disable_default_flag_va
 }
 
 CLI11_INLINE void Option::run_callback() {
-    const bool default_value = results_.empty() && (default_val_set_ || force_callback_);
+    if(default_val_deferred_) {
+        _run_callback_deferred();
+        return;
+    }
+    bool used_default_str = false;
+    if(force_callback_ && results_.empty()) {
+        used_default_str = true;
+        add_result(default_str_);
+    }
+    if(current_option_state_ == option_state::parsing) {
+        _validate_results(results_);
+        current_option_state_ = option_state::validated;
+    }
+
+    if(current_option_state_ < option_state::reduced) {
+        _reduce_results(proc_results_, results_);
+    }
+
+    current_option_state_ = option_state::callback_run;
+    if(callback_) {
+        const results_t &send_results = proc_results_.empty() ? results_ : proc_results_;
+        if(send_results.empty()) {
+            return;
+        }
+        bool local_result = callback_(send_results);
+        if(used_default_str) {
+            // we only clear the results if the callback was actually used
+            // otherwise the callback is the storage of the default
+            results_.clear();
+            proc_results_.clear();
+        }
+        if(!local_result)
+            throw ConversionError(get_name(), results_);
+    }
+}
+
+CLI11_INLINE void Option::_run_callback_deferred() {
+    const bool default_value = results_.empty();
     const auto old_option_state = current_option_state_;
     try {
         results_t default_input;
         if(default_value) {
             // Preserve the configured default: transforms must start from it again on each parse.
-            // Split it here so delimiter and type settings registered after default_val() take effect.
-            if(default_val_set_) {
-                for(const auto &value : default_results_) {
-                    _add_result(std::string(value), default_input);
-                }
-            } else {
-                _add_result(std::string(default_str_), default_input);
+            // Split it here so delimiter and type settings registered after default_val_deferred() take effect.
+            for(const auto &value : default_results_) {
+                _add_result(std::string(value), default_input);
             }
             current_option_state_ = option_state::parsing;
         }
@@ -621,13 +654,7 @@ CLI11_INLINE Option *Option::type_name(std::string typeval) {
 
 CLI11_INLINE Option *Option::capture_default_str() {
     if(default_function_) {
-        default_str_ = default_function_();
-        default_val_set_ = false;
-        default_results_.clear();
-        if(results_.empty()) {
-            proc_results_.clear();
-            current_option_state_ = option_state::parsing;
-        }
+        default_str(default_function_());
     }
     return this;
 }
