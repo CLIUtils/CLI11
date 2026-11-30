@@ -1224,6 +1224,19 @@ TEST_CASE("Completion: a bash line is split into the words a program receives", 
     typed = split_completion_line("prog", 99, breaks);
     CHECK(typed.words == words_t{"prog"});
     CHECK(typed.cursor == 0U);
+
+    // Readline replaces a `@` along with the text after it
+    typed = split_completion_line("prog --to=me@ho", 15, breaks);
+    CHECK(typed.words == words_t{"prog", "--to=me@ho"});
+    CHECK(typed.kept == 7U);
+    typed = split_completion_line("prog me@", 8, breaks);
+    CHECK(typed.kept == 2U);
+    // and so a `$`, when a user has made it a break character
+    typed = split_completion_line("prog a$b", 8, breaks + "$");
+    CHECK(typed.kept == 1U);
+    // A `@` in quotes is not a break
+    typed = split_completion_line("prog 'me@ho", 11, breaks);
+    CHECK(typed.kept == 0U);
 }
 
 TEST_CASE("Completion: a bash reply has only the text readline replaces", "[completion]") {

@@ -357,6 +357,9 @@ else
 fi
 # Readline would complete the whole word, so a value attached to a short name is found here on every version
 expect 1 "-calpha.txt" "-cal"
+# Readline replaces a `@` along with the text after it, so the candidates keep it
+touch "${scratch}/a@b.txt"
+expect_line "--config a@" 11 2 "@b.txt" "--config" "a@"
 popd > /dev/null || exit 1
 rm -rf "${scratch}"
 prog=${real}

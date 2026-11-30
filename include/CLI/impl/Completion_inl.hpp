@@ -201,8 +201,13 @@ inline std::size_t split_completion_words(const std::string &text,
             break_mark = 0;
         } else {
             in_word = true;
+            // Readline replaces the text after a break character, but from a `$` or `@` on: bash lists them as
+            // special prefixes, which stay in the text it completes.
+            const bool is_break = quote == '\0' && breaks.find(ch) != std::string::npos;
+            if(is_break && (ch == '$' || ch == '@'))
+                break_mark = word.size();
             word += ch;
-            if(quote == '\0' && breaks.find(ch) != std::string::npos)
+            if(is_break && ch != '$' && ch != '@')
                 break_mark = word.size();
         }
     }
