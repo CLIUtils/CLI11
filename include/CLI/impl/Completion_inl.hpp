@@ -382,21 +382,56 @@ CLI11_INLINE std::string completion_script_bash(const std::string &program_name,
     compopt -o filenames 2>/dev/null
 }
 
+@FUNCTION@_command() { # <destination variable> <word>: the path a typed command word names
+    # Only a leading ~, quotes and backslashes. Nothing in the word is run.
+    local word=$2 out="" ch quote="" ii
+    if [[ ${word} == "~" || ${word} == "~/"* ]]; then
+        out=${HOME-}
+        word=${word:1}
+    fi
+    for (( ii = 0; ii < ${#word}; ii++ )); do
+        ch=${word:ii:1}
+        if [[ ${quote} == "'" ]]; then
+            if [[ ${ch} == "'" ]]; then
+                quote=""
+            else
+                out+=${ch}
+            fi
+        elif [[ ${ch} == "\\" ]]; then
+            # Inside double quotes a backslash escapes only these
+            if [[ -n ${quote} && ${word:ii+1:1} != [\$\`\"\\] ]]; then
+                out+=${ch}
+            else
+                (( ++ii ))
+                out+=${word:ii:1}
+            fi
+        elif [[ ${ch} == '"' ]]; then
+            if [[ -n ${quote} ]]; then
+                quote=""
+            else
+                quote='"'
+            fi
+        elif [[ ${ch} == "'" && -z ${quote} ]]; then
+            quote="'"
+        else
+            out+=${ch}
+        fi
+    done
+    printf -v "$1" '%s' "${out}"
+}
+
 @FUNCTION@() {
     local response line comp desc ci tab=$'\t'
     local directive="" cur="" strip="" lead="" longest=0
 
-    # The command word arrives as typed, so apply the expansions the shell applies before it runs the word. A word that
-    # could run a command when expanded is not expanded.
-    local program=${COMP_WORDS[0]-} unsafe='[$`;&|<>()]'
-    if [[ ${program} == *[~\\\"\']* && ! ${program} =~ ${unsafe} && ${program} != *$'\n'* ]]; then
-        eval "program=${program}" 2>/dev/null || program=${COMP_WORDS[0]}
-    fi
+    # The command word arrives as typed
+    local program
+    @FUNCTION@_command program "${COMP_WORDS[0]-}"
     # Follow an alias that only renames the program, not one that adds words. bash 3.2 has no BASH_ALIASES.
     if (( BASH_VERSINFO[0] >= 4 )) && [[ -n ${program} ]]; then
         local target=${BASH_ALIASES[${program}]-}
-        if [[ -n ${target} && ! ${target} =~ [[:space:]] && ! ${target} =~ ${unsafe} ]]; then
-            eval "program=${target}" 2>/dev/null || program=${COMP_WORDS[0]}
+        if [[ -n ${target} && ! ${target} =~ [[:space:]] ]]; then
+            @FUNCTION@_command program "${target}"
         fi
     fi
 

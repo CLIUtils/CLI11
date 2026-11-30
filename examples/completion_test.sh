@@ -246,15 +246,19 @@ prog="'${real}'"
 expect 1 "start" "sta"
 prog=${real/completion/comp\\letion}
 expect 1 "start" "sta"
-# but a word that would run a command is not expanded
+prog="\"${real%/*}\"/'${real##*/}'"
+expect 1 "start" "sta"
+# but nothing in the word is run
 canary="${TMPDIR:-/tmp}/cli11_completion_canary_$$"
-prog="\$(touch ${canary})"
-expect 1 "" "sta"
-if [[ -e ${canary} ]]; then
-    rm -f "${canary}"
-    echo "FAIL: the command word was executed during expansion" >&2
-    exit 1
-fi
+for prog in "\$(touch ${canary})" "\"\$(touch ${canary})\"" "~/\$(touch ${canary})" "\"a\" touch ${canary}" \
+    "'a\\' touch ${canary} #'"; do
+    expect 1 "" "sta"
+    if [[ -e ${canary} ]]; then
+        rm -f "${canary}"
+        echo "FAIL: the command word [${prog}] was executed during expansion" >&2
+        exit 1
+    fi
+done
 # An alias that only renames the program is followed. bash 3.2 has no BASH_ALIASES to read it from.
 if (( BASH_VERSINFO[0] >= 4 )); then
     shopt -s expand_aliases
