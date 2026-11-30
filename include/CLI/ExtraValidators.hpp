@@ -138,6 +138,12 @@ template <typename T> std::string generate_set(const T &set) {
     return out;
 }
 
+/// Spell a set key the way the parser accepts it
+template <typename T> std::string completion_choice_string(const T &value) { return detail::value_string(value); }
+
+/// A char is accepted as the character itself, which reads better than its code. A byte type stays a number.
+inline std::string completion_choice_string(char value) { return std::string(1, value); }
+
 /// Collect the keys of a set or map as strings a shell can insert
 template <typename T> std::vector<std::string> generate_completion_choices(const T &set) {
     using element_t = typename detail::element_type<T>::type;
@@ -146,7 +152,7 @@ template <typename T> std::vector<std::string> generate_completion_choices(const
     for(const auto &item : detail::smart_deref(set)) {
         // The set validators write value_string back into the input, so they accept it. to_string differs for a type
         // that streams differently, such as a byte.
-        out.push_back(detail::value_string(detail::pair_adaptor<element_t>::first(item)));
+        out.push_back(completion_choice_string(detail::pair_adaptor<element_t>::first(item)));
     }
     return out;
 }

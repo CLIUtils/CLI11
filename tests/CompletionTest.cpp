@@ -1779,6 +1779,18 @@ TEST_CASE("Completion: a set of numbers is offered in the spelling the parser ta
     CHECK(byte == 65);
 }
 
+TEST_CASE("Completion: a set of chars is offered as characters", "[completion]") {
+    CLI::App app{"program"};
+    app.set_help_flag("");
+    char letter{};
+    app.add_option("--letter", letter)->check(CLI::IsMember(std::vector<char>{'a', 'b'}));
+
+    CHECK(ask(app, {"--letter", ""}) == "a\nb\n:6\n");
+    CHECK(ask(app, {"--letter", "b"}) == "b\n:6\n");
+    CHECK_NOTHROW(app.parse(std::vector<std::string>{"b", "--letter"}));
+    CHECK(letter == 'b');
+}
+
 TEST_CASE("Completion: a set with nothing in it is not an unknown value", "[completion]") {
     CLI::App app{"program"};
     app.set_help_flag("");
