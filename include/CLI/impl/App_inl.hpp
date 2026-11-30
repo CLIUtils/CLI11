@@ -1324,9 +1324,10 @@ CLI11_INLINE std::size_t App::_completion_option(detail::CompletionWalk &walk,
             if(owner->_completion_recognize(walk, words[next]) != detail::Classifier::NONE)
                 break;
             if(owner->validate_optional_arguments_) {
-                // Only a validator run can tell if a parse takes this word
-                walk.halted = true;
-                return next;
+                // As in _parse_arg, a value the option rejects ends the list
+                std::string candidate = words[next];
+                if(!opt->_validate(candidate, 0).empty())
+                    break;
             }
             collected += _completion_items(*opt, words[next]);
             ++next;
@@ -1348,10 +1349,13 @@ App::_completion_positional(detail::CompletionWalk &walk, const std::string &wor
     for(const Option_p &opt : options_) {
         if(opt->get_positional() &&
            (walk.counts[opt.get()] < opt->get_items_expected_max() || opt->get_allow_extra_args())) {
+            if(validate_positionals_) {
+                // As in _parse_positional, a positional that rejects the word passes it to the next one
+                std::string candidate = word;
+                if(!opt->_validate(candidate, 0).empty())
+                    continue;
+            }
             walk.counts[opt.get()] += _completion_items(*opt, word);
-            // Only a validator run can tell which positional a parse gives this word to
-            if(validate_positionals_)
-                walk.halted = true;
             return true;
         }
     }

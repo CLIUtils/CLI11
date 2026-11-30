@@ -188,8 +188,11 @@ and a script that does not find one offers nothing. In the same spirit, a
 and no candidates, which is what makes a script safe to keep across an upgrade.
 
 Only this classification happens: nothing is parsed, no callback runs, and no
-configuration file is read. `App::get_completions` exposes the same answer to
-C++, taking the words of the line and the index of the one the cursor is in.
+configuration file is read. The one exception is `validate_positionals` and
+`validate_optional_arguments`: a parse runs the validators to decide where a
+word goes, so completion runs them too. `App::get_completions` exposes the same
+answer to C++, taking the words of the line and the index of the one the cursor
+is in.
 
 ## Limitations
 
@@ -201,10 +204,6 @@ The cases that reach it:
 - Options addressed through the `--sub.opt` dotted notation. It needs no setter,
   so every program accepts it.
 - Each word after the first one that a `prefix_command` passes through.
-- With `validate_positionals`, each word after a positional. With
-  `validate_optional_arguments`, each word after an optional value of an option.
-  Only a validator run can tell where a parse puts such a word, and completion
-  runs no validator.
 - The extra words that `allow_extras` makes legal.
 
 After a subcommand, the names of its sibling subcommands are not offered,

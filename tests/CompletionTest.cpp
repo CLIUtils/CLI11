@@ -1970,7 +1970,7 @@ TEST_CASE("Completion: a prefix command offers nothing for the words it passes t
     CHECK(ask(app, {"--unknown", "--"}) == ":2\n");
 }
 
-TEST_CASE("Completion: validate_positionals offers nothing after a positional", "[completion]") {
+TEST_CASE("Completion: validate_positionals places each word with the validators", "[completion]") {
     CLI::App app{"program"};
     app.set_help_flag("");
     app.validate_positionals();
@@ -1980,11 +1980,12 @@ TEST_CASE("Completion: validate_positionals offers nothing after a positional", 
     app.add_option("second", second)->check(CLI::IsMember({"b2"}));
 
     CHECK(ask(app, {""}) == "a1\n:6\n");
-    // A parse gives `b2` to `second`, which completion cannot know without a validator run
-    CHECK(ask(app, {"b2", ""}) == ":2\n");
+    CHECK(ask(app, {"a1", ""}) == "b2\n:6\n");
+    // `first` rejects `b2`, so a parse gives it to `second` and `first` still waits
+    CHECK(ask(app, {"b2", ""}) == "a1\n:6\n");
 }
 
-TEST_CASE("Completion: validate_optional_arguments offers nothing after an optional value", "[completion]") {
+TEST_CASE("Completion: validate_optional_arguments ends a list at a value the option rejects", "[completion]") {
     CLI::App app{"program"};
     app.set_help_flag("");
     app.validate_optional_arguments();
@@ -1994,8 +1995,9 @@ TEST_CASE("Completion: validate_optional_arguments offers nothing after an optio
     app.add_option("rest", rest)->check(CLI::IsMember({"pos"}));
 
     CHECK(ask(app, {"--tag", ""}) == "x\n:6\n");
-    // A parse ends the list at `other`, which completion cannot know without a validator run
-    CHECK(ask(app, {"--tag", "x", "other", ""}) == ":2\n");
+    // `--tag` rejects `pos`, so a parse gives it to `rest` and the next word is a fresh one
+    CHECK(ask(app, {"--tag", "x", "pos", "--"}) == "--tag\n:2\n");
+    CHECK(ask(app, {"--tag", "x", "x", "pos", "--"}) == "--tag\n:2\n");
 }
 
 TEST_CASE("Completion: a subcommand limit that is reached stops subcommand names", "[completion]") {
