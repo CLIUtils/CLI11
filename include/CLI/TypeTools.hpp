@@ -10,13 +10,14 @@
 
 // [CLI11:public_includes:set]
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
-#include <iomanip>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -338,6 +339,22 @@ template <typename T> struct type_count_base<T, typename std::enable_if<is_mutab
     static constexpr int value{type_count_base<typename T::value_type>::value};
 };
 
+/// Convert a floating-point value to a string, by default with full round-trip precision.
+/// snprintf uses the C locale, the same as strtold in lexical_cast.
+template <typename T, enable_if_t<!std::is_same<T, long double>::value, detail::enabler> = detail::dummy>
+std::string float_to_string(T value, int precision = std::numeric_limits<T>::max_digits10) {
+    std::array<char, 64> buffer{{}};
+    std::snprintf(buffer.data(), buffer.size(), "%.*g", precision, static_cast<double>(value));
+    return buffer.data();
+}
+
+template <typename T, enable_if_t<std::is_same<T, long double>::value, detail::enabler> = detail::dummy>
+std::string float_to_string(T value, int precision = std::numeric_limits<T>::max_digits10) {
+    std::array<char, 64> buffer{{}};
+    std::snprintf(buffer.data(), buffer.size(), "%.*Lg", precision, value);
+    return buffer.data();
+}
+
 /// Convert an object to a string (directly forward if this can become a string)
 template <typename T, enable_if_t<std::is_convertible<T, std::string>::value, detail::enabler> = detail::dummy>
 auto to_string(T &&value) -> decltype(std::forward<T>(value)) {
@@ -357,9 +374,7 @@ template <typename T,
                           is_ostreamable<T>::value && std::is_floating_point<typename std::decay<T>::type>::value,
                       detail::enabler> = detail::dummy>
 std::string to_string(T &&value) {
-    std::ostringstream stream;
-    stream << std::setprecision(std::numeric_limits<typename std::decay<T>::type>::max_digits10) << value;
-    return stream.str();
+    return float_to_string(value);
 }
 
 /// Convert an object to a string (streaming must be supported for that type)
@@ -412,9 +427,8 @@ inline std::string to_string(T &&variable) {
         return {"{}"};
     }
     std::vector<std::string> defaults;
-    while(cval != end) {
+    for(; cval != end; ++cval) {
         defaults.emplace_back(CLI::detail::to_string(*cval));
-        ++cval;
     }
     return {"[" + detail::join(defaults) + "]"};
 }
@@ -490,9 +504,7 @@ std::string value_string(const T &value) {
 /// get a string as a convertible value for floating-point types
 template <typename T, enable_if_t<std::is_floating_point<T>::value, detail::enabler> = detail::dummy>
 std::string value_string(const T &value) {
-    std::ostringstream stream;
-    stream << std::setprecision(std::numeric_limits<T>::max_digits10) << value;
-    return stream.str();
+    return float_to_string(value);
 }
 
 /// get a string as a convertible value for enumerations
@@ -972,8 +984,9 @@ bool integral_conversion(const std::string &input, T &output) noexcept {
     if(input.empty()) {
         return false;
     }
-    // strtoull skips leading whitespace and silently wraps a negative value, so reject any input whose
-    // first non-whitespace character is a minus sign before it reaches strtoull
+    // a + may come before the 0o and 0b prefixes, the same as for 0x
+    const std::size_t sign_size = (input[0] == '+') ? 1U : 0U;
+    // strtoull skips leading whitespace and silently wraps a negative value
     auto first_non_ws = input.find_first_not_of(" \t\n\v\f\r");
     if(first_non_ws != std::string::npos && input[first_non_ws] == '-') {
         return false;
@@ -1006,31 +1019,40 @@ bool integral_conversion(const std::string &input, T &output) noexcept {
         return integral_conversion(nstring, output);
     }
 
-    if(std::isspace(static_cast<unsigned char>(input.back()))) {
+    if(std::isspace(static_cast<unsigned char>(input.front())) ||
+       std::isspace(static_cast<unsigned char>(input.back()))) {
         return integral_conversion(trim_copy(input), output);
     }
-    if(input.compare(0, 2, "0o") == 0 || input.compare(0, 2, "0O") == 0) {
+    if(input.compare(sign_size, 2, "0o") == 0 || input.compare(sign_size, 2, "0O") == 0) {
+        if(!std::isdigit(static_cast<unsigned char>(input[sign_size + 2]))) {
+            return false;
+        }
         val = nullptr;
         errno = 0;
-        output_ll = std::strtoull(input.c_str() + 2, &val, 8);
+        output_ll = std::strtoull(input.c_str() + sign_size + 2, &val, 8);
         if(errno == ERANGE) {
             return false;
         }
         output = static_cast<T>(output_ll);
-        return (val == (input.c_str() + input.size()) && static_cast<std::uint64_t>(output) == output_ll);
+        return (val != input.c_str() + sign_size + 2 && val == (input.c_str() + input.size()) &&
+                static_cast<std::uint64_t>(output) == output_ll);
     }
-    if(input.compare(0, 2, "0b") == 0 || input.compare(0, 2, "0B") == 0) {
+    if(input.compare(sign_size, 2, "0b") == 0 || input.compare(sign_size, 2, "0B") == 0) {
+        if(!std::isdigit(static_cast<unsigned char>(input[sign_size + 2]))) {
+            return false;
+        }
         // LCOV_EXCL_START
         // In some new compilers including the coverage testing one binary strings are handled properly in strtoull
         // automatically so this coverage is missing but is well tested in other compilers
         val = nullptr;
         errno = 0;
-        output_ll = std::strtoull(input.c_str() + 2, &val, 2);
+        output_ll = std::strtoull(input.c_str() + sign_size + 2, &val, 2);
         if(errno == ERANGE) {
             return false;
         }
         output = static_cast<T>(output_ll);
-        return (val == (input.c_str() + input.size()) && static_cast<std::uint64_t>(output) == output_ll);
+        return (val != input.c_str() + sign_size + 2 && val == (input.c_str() + input.size()) &&
+                static_cast<std::uint64_t>(output) == output_ll);
         // LCOV_EXCL_STOP
     }
     return false;
@@ -1068,31 +1090,44 @@ bool integral_conversion(const std::string &input, T &output) noexcept {
             }
         }
     }
-    if(std::isspace(static_cast<unsigned char>(input.back()))) {
+    if(std::isspace(static_cast<unsigned char>(input.front())) ||
+       std::isspace(static_cast<unsigned char>(input.back()))) {
         return integral_conversion(trim_copy(input), output);
     }
-    if(input.compare(0, 2, "0o") == 0 || input.compare(0, 2, "0O") == 0) {
+    // a sign may come before the 0o and 0b prefixes, the same as for 0x
+    const std::size_t sign_size = (input[0] == '-' || input[0] == '+') ? 1U : 0U;
+    if(input.compare(sign_size, 2, "0o") == 0 || input.compare(sign_size, 2, "0O") == 0) {
+        if(!std::isdigit(static_cast<unsigned char>(input[sign_size + 2]))) {
+            return false;
+        }
+        const std::string digits = input.substr(0, sign_size) + input.substr(sign_size + 2);
         val = nullptr;
         errno = 0;
-        output_ll = std::strtoll(input.c_str() + 2, &val, 8);
+        output_ll = std::strtoll(digits.c_str(), &val, 8);
         if(errno == ERANGE) {
             return false;
         }
         output = static_cast<T>(output_ll);
-        return (val == (input.c_str() + input.size()) && static_cast<std::int64_t>(output) == output_ll);
+        return (val != digits.c_str() && val == (digits.c_str() + digits.size()) &&
+                static_cast<std::int64_t>(output) == output_ll);
     }
-    if(input.compare(0, 2, "0b") == 0 || input.compare(0, 2, "0B") == 0) {
+    if(input.compare(sign_size, 2, "0b") == 0 || input.compare(sign_size, 2, "0B") == 0) {
         // LCOV_EXCL_START
         // In some new compilers including the coverage testing one binary strings are handled properly in strtoll
         // automatically so this coverage is missing but is well tested in other compilers
+        if(!std::isdigit(static_cast<unsigned char>(input[sign_size + 2]))) {
+            return false;
+        }
+        const std::string digits = input.substr(0, sign_size) + input.substr(sign_size + 2);
         val = nullptr;
         errno = 0;
-        output_ll = std::strtoll(input.c_str() + 2, &val, 2);
+        output_ll = std::strtoll(digits.c_str(), &val, 2);
         if(errno == ERANGE) {
             return false;
         }
         output = static_cast<T>(output_ll);
-        return (val == (input.c_str() + input.size()) && static_cast<std::int64_t>(output) == output_ll);
+        return (val != digits.c_str() && val == (digits.c_str() + digits.size()) &&
+                static_cast<std::int64_t>(output) == output_ll);
         // LCOV_EXCL_STOP
     }
     return false;
@@ -1187,18 +1222,23 @@ bool lexical_cast(const std::string &input, T &output) {
 template <typename T,
           enable_if_t<classify_object<T>::value == object_category::complex_number, detail::enabler> = detail::dummy>
 bool lexical_cast(const std::string &input, T &output) {
+    if(input.empty()) {
+        return false;
+    }
     using XC = typename wrapped_type<T, double>::type;
     XC x{0.0}, y{0.0};
     auto str1 = input;
     bool worked = false;
+    // a sign may belong to an exponent, so split at the last sign where both parts convert
     auto nloc = str1.find_last_of("+-");
-    if(nloc != std::string::npos && nloc > 0) {
-        worked = lexical_cast(str1.substr(0, nloc), x);
-        str1 = str1.substr(nloc);
-        if(str1.back() == 'i' || str1.back() == 'j')
-            str1.pop_back();
-        worked = worked && lexical_cast(str1, y);
-    } else {
+    while(!worked && nloc != std::string::npos && nloc > 0) {
+        auto str2 = str1.substr(nloc);
+        if(str2.back() == 'i' || str2.back() == 'j')
+            str2.pop_back();
+        worked = lexical_cast(str1.substr(0, nloc), x) && lexical_cast(str2, y);
+        nloc = str1.find_last_of("+-", nloc - 1);
+    }
+    if(!worked) {
         if(str1.back() == 'i' || str1.back() == 'j') {
             str1.pop_back();
             worked = lexical_cast(str1, y);

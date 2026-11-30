@@ -21,7 +21,7 @@ jobs:
     name: Preset
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Run CMake Workflow
         run: cmake --workflow default
@@ -31,7 +31,7 @@ jobs:
     name: Catch 2 3.x
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get Catch 2
         run: brew install catch2
@@ -68,7 +68,8 @@ jobs:
             container: gcc:15
             std: 26
             precompile: OFF
-            options: -DCLI11_ENABLE_EXTRA_VALIDATORS=1
+            options: -DCMAKE_CXX_FLAGS="-D_GLIBCXX_ASSERTIONS"
+              -DCLI11_ENABLE_EXTRA_VALIDATORS=1
           - name: gcc12 std20
             container: gcc:12
             std: 20
@@ -91,11 +92,12 @@ jobs:
             container: silkeh/clang:20
             std: 26
             precompile: OFF
-            options: -DCMAKE_CXX_FLAGS="-std=c++2c -stdlib=libc++ -Wdocumentation"
+            options: -DCMAKE_CXX_FLAGS="-std=c++2c -stdlib=libc++ -Wdocumentation
+              -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE"
               -DCLI11_ENABLE_EXTRA_VALIDATORS=1 -DCMAKE_CXX_COMPILER=clang++
               -DCLI11_FORCE_LIBCXX=ON -DCMAKE_LINKER_TYPE=LLD
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # silkeh/clang does not include ca-certificates, so check the shasum for verification
       - name: Install CMake
@@ -122,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     container: silkeh/clang:20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install requirements
         run: apt-get update && apt-get install -y ninja-build

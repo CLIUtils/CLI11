@@ -9,7 +9,9 @@
 #include <cmath>
 
 #include <chrono>
+#include <complex>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <string>
 #include <utility>
@@ -19,6 +21,18 @@ TEST_CASE("Validators:basic", "[helpers]") { CHECK(true); }
 
 #if (defined(CLI11_ENABLE_EXTRA_VALIDATORS) && CLI11_ENABLE_EXTRA_VALIDATORS == 1) ||                                  \
     (!defined(CLI11_DISABLE_EXTRA_VALIDATORS) || CLI11_DISABLE_EXTRA_VALIDATORS == 0)
+
+TEST_CASE("Validators: OrAcceptsMixedMembershipErrors", "[helpers]") {
+    auto validator = CLI::IsMember({"one", "two"}) | CLI::IsMember({1, 2});
+    CHECK(validator("one").empty());
+    CHECK(validator("1").empty());
+    CHECK_FALSE(validator("three").empty());
+
+    auto reversed = CLI::IsMember({1, 2}) | CLI::IsMember({"one", "two"});
+    CHECK(reversed("one").empty());
+    CHECK(reversed("1").empty());
+    CHECK_FALSE(reversed("three").empty());
+}
 
 TEST_CASE("Validators: IPValidate1", "[helpers]") {
     std::string ip = "1.1.1.1";
@@ -42,6 +56,31 @@ TEST_CASE("Validators: IPValidate1", "[helpers]") {
     CHECK_FALSE(CLI::ValidIPV4(ip).empty());
     ip = "11.22";
     CHECK_FALSE(CLI::ValidIPV4(ip).empty());
+}
+
+TEST_CASE("Validators: IPV4 negative zero", "[helpers]") {
+    for(std::string ip :
+        {"-0.0.0.0", "127.-0.0.1", "127.0.-0.1", "127.0.0.-0", "127.0.0.-00", "127.0.0.-0x0", "127.0.0. -0"}) {
+        INFO(ip);
+        CHECK_FALSE(CLI::ValidIPV4(ip).empty());
+    }
+    for(std::string ip : {"0.0.0.0",
+                          "255.255.255.255",
+                          "127.0.0.1",
+                          "192.168.1.2",
+                          "0x7f.0.0.1",
+                          "127.0.0.0xFF",
+                          "127.0.0.0b1",
+                          "+127.0.0.1",
+                          "127.0.0.+1",
+                          " 127.0.0.1",
+                          "127.0.0.1 ",
+                          "127.0. 0.1",
+                          "127.0.0.\t1",
+                          "127.0.0.0000"}) {
+        INFO(ip);
+        CHECK(CLI::ValidIPV4(ip).empty());
+    }
 }
 
 TEST_CASE("Validators: NumberValidator", "[helpers]") {
@@ -107,6 +146,56 @@ TEST_CASE_METHOD(TApp, "BoundTests", "[transform]") {
     CHECK(help.find("[3.4 - 5.9]") != std::string::npos);
 }
 
+TEST_CASE_METHOD(TApp, "BoundRejectsNaN", "[transform]") {
+    double value{0.0};
+    app.add_option("-s", value)->transform(CLI::Bound(0.0, 1.0));
+    args = {"-s", "nan"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+    args = {"-s", "NaN"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+    args = {"-s", "0"};
+    CHECK_NOTHROW(run());
+    CHECK(value == 0.0);
+    args = {"-s", "1"};
+    CHECK_NOTHROW(run());
+    CHECK(value == 1.0);
+}
+
+TEST_CASE("BoundRejectsNaNEndpoints", "[transform]") {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(CLI::Bound(nan, 1.0), CLI::ValidationError);
+    CHECK_THROWS_AS(CLI::Bound(0.0, nan), CLI::ValidationError);
+    CHECK_THROWS_AS(CLI::Bound(nan), CLI::ValidationError);
+}
+
+TEST_CASE_METHOD(TApp, "BoundInteger", "[transform]") {
+    int ivalue{0};
+    app.add_option("-i", ivalue)->transform(CLI::Bound(10, 20));
+    args = {"-i", "5"};
+    CHECK_NOTHROW(run());
+    CHECK(ivalue == 10);
+    args = {"-i", "25"};
+    CHECK_NOTHROW(run());
+    CHECK(ivalue == 20);
+    args = {"-i", "15"};
+    CHECK_NOTHROW(run());
+    CHECK(ivalue == 15);
+}
+
+TEST_CASE_METHOD(TApp, "BoundWithInfiniteBounds", "[transform]") {
+    double value{0.0};
+    const auto infinity = std::numeric_limits<double>::infinity();
+    app.add_option("--value", value)->transform(CLI::Bound(-infinity, infinity));
+    args = {"--value", "inf"};
+    CHECK_NOTHROW(run());
+    CHECK(value == infinity);
+    args = {"--value", "-inf"};
+    CHECK_NOTHROW(run());
+    CHECK(value == -infinity);
+    args = {"--value", "nan"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
 TEST_CASE_METHOD(TApp, "typeCheck", "[app]") {
 
     /// Note that this must be a double in Range, too
@@ -122,6 +211,16 @@ TEST_CASE_METHOD(TApp, "typeCheck", "[app]") {
     CHECK_THROWS_AS(run(), CLI::ValidationError);
 
     args = {"--one=4.568"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
+TEST_CASE_METHOD(TApp, "TypeValidatorRejectsEmptyComplexValue", "[app]") {
+    app.add_option("--value")->check(CLI::TypeValidator<std::complex<double>>());
+
+    args = {"--value", "1+2i"};
+    CHECK_NOTHROW(run());
+
+    args = {"--value", ""};
     CHECK_THROWS_AS(run(), CLI::ValidationError);
 }
 

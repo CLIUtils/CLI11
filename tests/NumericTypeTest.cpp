@@ -168,6 +168,12 @@ static const std::map<std::string, std::int64_t> testValuesInt{
     {"0xdead'beef", 0xDEADBEEF},
     {"0o01234567", 001234567},
     {"0o755", 0755},
+    {"0o0", 0},
+    {"0O0", 0},
+    {"0b0", 0},
+    {"0B0", 0},
+    {" 0o755", 0755},
+    {"\t0b11010110", 0xD6},
     {"0755", 0755},
     {"995862_262", 995862262},
     {"995862262", 995862262},
@@ -178,6 +184,12 @@ static const std::map<std::string, std::int64_t> testValuesInt{
     {"0b1101'0110", 0xD6},
     {"0B11010110", 0xD6},
     {"0B1101'0110", 0xD6},
+    {"-0o755", -0755},
+    {"+0o755", 0755},
+    {"-0O7_55", -0755},
+    {"-0b11010110", -0xD6},
+    {"+0B1101'0110", 0xD6},
+    {"-0o1000000000000000000000", (std::numeric_limits<std::int64_t>::min)()},
     {"1_2_3_4_5", 12345},
 };
 
@@ -213,6 +225,44 @@ TEST_CASE_METHOD(TApp, "intConversionsErange", "[optiontype]") {
     CHECK_THROWS_AS(run(), CLI::ParseError);
 }
 
+TEST_CASE_METHOD(TApp, "intConversionsEmptyBasePrefix", "[optiontype]") {
+    const auto *input = GENERATE("0o", "0O", "0b", "0B", "0o_", "0b'", "-0o", "+0o", "-0b", "+0B");
+    std::int64_t val{42};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
+TEST_CASE_METHOD(TApp, "uintConversionsEmptyBasePrefix", "[optiontype]") {
+    const auto *input = GENERATE("0o", "0O", "0b", "0B", "0o_", "0b'", "+0o", "+0B");
+    std::uint64_t val{42};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
+TEST_CASE_METHOD(TApp, "intConversionsNonDigitAfterBasePrefix", "[optiontype]") {
+    const auto *input = GENERATE(
+        "0o 17", "0o\t17", "0b\n101", "+0o 17", "-0o 17", "0o +17", "0o -17", "0o+17", "0o-17", "0b-101", "-0o+17");
+    std::int64_t val{42};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
+TEST_CASE_METHOD(TApp, "uintConversionsNonDigitAfterBasePrefix", "[optiontype]") {
+    const auto *input =
+        GENERATE("0o 17", "0o\t755", "0B 11010110", "+0o 17", "+0b 101", "0o +17", "0o+755", "0b+11010110", "+0o+17");
+    std::uint64_t val{42};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
 static const std::map<std::string, std::uint64_t> testValuesUInt{
     {"+99", 99},
     {"99", 99},
@@ -225,7 +275,14 @@ static const std::map<std::string, std::uint64_t> testValuesUInt{
     {"0xdead'beef", 0xDEADBEEF},
     {"0o01234567", 001234567},
     {"0o755", 0755},
+    {"0o0", 0},
+    {"0O0", 0},
+    {"0b0", 0},
+    {"0B0", 0},
     {"0o755\t", 0755},
+    {"0O755", 0755},
+    {" 0o755", 0755},
+    {"\t0b11010110", 0xD6},
     {"0755", 0755},
     {"995862_262", 995862262},
     {"995862262", 995862262},
@@ -237,6 +294,8 @@ static const std::map<std::string, std::uint64_t> testValuesUInt{
     {"0b1101'0110                                                       ", 0xD6},
     {"0B11010110", 0xD6},
     {"0B1101'0110", 0xD6},
+    {"+0o755", 0755},
+    {"+0b11010110", 0xD6},
     {"1_2_3_4_5", 12345},
 };
 
@@ -252,6 +311,29 @@ TEST_CASE_METHOD(TApp, "uintConversions", "[optiontype]") {
     run();
 
     CHECK(val == test_data.second);
+}
+
+TEST_CASE_METHOD(TApp, "uintConversionsNegativeBasePrefix", "[optiontype]") {
+    const auto *input =
+        GENERATE("-1", " -1", "0o-1", "0O-2", "0b-1", "0B-0", "0o\t-1", "0B -1", "0o-7_7", "0b-1'01", " 0o-1");
+    std::uint64_t val{42};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
+TEST_CASE_METHOD(TApp, "uintConversionsMaximum", "[optiontype]") {
+    const auto *input = GENERATE("18446744073709551615",
+                                 "0o1777777777777777777777",
+                                 "0b1111111111111111111111111111111111111111111111111111111111111111",
+                                 "0B1111111111111111111111111111111111111111111111111111111111111111");
+    std::uint64_t val{0};
+    app.add_option("--val", val);
+
+    args = {"--val", input};
+    run();
+    CHECK(val == (std::numeric_limits<std::uint64_t>::max)());
 }
 
 TEST_CASE_METHOD(TApp, "uintConversionsErange", "[optiontype]") {

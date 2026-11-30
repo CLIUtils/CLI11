@@ -4,6 +4,11 @@
 //
 // SPDX-License-Identifier: BSD-3-Clause
 
+// A user override makes the RTTI detection test below meaningless.
+#ifdef CLI11_USE_STATIC_RTTI
+#define CLI11_TEST_RTTI_OVERRIDDEN
+#endif
+
 #include "app_helper.hpp"
 
 #include <array>
@@ -2825,6 +2830,49 @@ TEST_CASE_METHOD(TApp, "RangeFloat", "[app]") {
     run();
 }
 
+TEST_CASE_METHOD(TApp, "RangeRejectsNaN", "[app]") {
+    double value{0.0};
+    app.add_option("--ratio", value)->check(CLI::Range(0.0, 1.0));
+    args = {"--ratio", "nan"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+    args = {"--ratio", "NaN"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+    args = {"--ratio", "0"};
+    CHECK_NOTHROW(run());
+    CHECK(value == 0.0);
+    args = {"--ratio", "1"};
+    CHECK_NOTHROW(run());
+    CHECK(value == 1.0);
+}
+
+TEST_CASE("RangeRejectsNaNEndpoints", "[app]") {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(CLI::Range(nan, 1.0), CLI::ValidationError);
+    CHECK_THROWS_AS(CLI::Range(0.0, nan), CLI::ValidationError);
+    CHECK_THROWS_AS(CLI::Range(nan), CLI::ValidationError);
+}
+
+TEST_CASE_METHOD(TApp, "PositiveNumberRejectsNaN", "[app]") {
+    double value{0.0};
+    app.add_option("--value", value)->check(CLI::PositiveNumber);
+    args = {"--value", "nan"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
+TEST_CASE_METHOD(TApp, "RangeWithInfiniteBounds", "[app]") {
+    double value{0.0};
+    const auto infinity = std::numeric_limits<double>::infinity();
+    app.add_option("--value", value)->check(CLI::Range(-infinity, infinity));
+    args = {"--value", "inf"};
+    CHECK_NOTHROW(run());
+    CHECK(value == infinity);
+    args = {"--value", "-inf"};
+    CHECK_NOTHROW(run());
+    CHECK(value == -infinity);
+    args = {"--value", "nan"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
 TEST_CASE_METHOD(TApp, "NonNegative", "[app]") {
 
     std::string res;
@@ -3650,3 +3698,21 @@ TEST_CASE("Ensure UTF-8 called twice", "[app]") {
         FAIL("Executable " CLI11_ENSURE_UTF8_TWICE_EXE " failed with an unknown return code");
     }
 }
+
+#ifndef CLI11_TEST_RTTI_OVERRIDDEN
+#if defined(_CPPRTTI) || (!defined(_MSC_VER) && (defined(__cpp_rtti) || defined(__GXX_RTTI)))
+TEST_CASE_METHOD(TApp, "CustomConfigRTTIDetection", "[app]") {
+    struct OtherConfig : CLI::Config {
+        std::string to_config(const CLI::App *, bool, bool, std::string) const override { return {}; }
+        std::vector<CLI::ConfigItem> from_config(std::istream &) const override { return {}; }
+    };
+
+    // The static cast in get_config_formatter_base is undefined behavior for OtherConfig.
+    REQUIRE(CLI11_USE_STATIC_RTTI == 0);
+    app.config_formatter(std::make_shared<OtherConfig>());
+    CHECK(app.get_config_formatter_base() == nullptr);
+}
+#else
+TEST_CASE("StaticRTTIWithoutRTTI", "[app]") { CHECK(CLI11_USE_STATIC_RTTI == 1); }
+#endif
+#endif
