@@ -1589,16 +1589,42 @@ TEST_CASE_METHOD(TApp, "TomlSectionTrailingComment", "[config]") {
         out << "val=1" << '\n';
         out << "[subcom] # a comment about the subcommand" << '\n';
         out << "val=2" << '\n';
+        out << "[other] # backup [optional]" << '\n';
+        out << "val=3" << '\n';
     }
 
-    int one{0}, two{0};
+    int one{0}, two{0}, three{0};
     app.add_option("--val", one);
     auto *subcom = app.add_subcommand("subcom");
     subcom->add_option("--val", two);
+    auto *other = app.add_subcommand("other");
+    other->add_option("--val", three);
 
     run();
 
     CHECK(one == 1);
+    CHECK(two == 2);
+    CHECK(three == 3);
+}
+
+TEST_CASE_METHOD(TApp, "TomlSectionNameWithCommentChar", "[config]") {
+    // a header ending in ']' whose comment character is part of the section name is kept whole
+    TempFile tmpini{"TestIniTmp.ini"};
+
+    app.set_config("--config", tmpini);
+
+    {
+        std::ofstream out{tmpini};
+        out << "[sub#com]" << '\n';
+        out << "val=2" << '\n';
+    }
+
+    int two{0};
+    auto *subcom = app.add_subcommand("sub#com");
+    subcom->add_option("--val", two);
+
+    run();
+
     CHECK(two == 2);
 }
 
