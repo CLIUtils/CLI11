@@ -137,7 +137,14 @@ the program it was generated for, and a program that does not answer requests
 (an older build, or one with `disable_completion`) runs what it is given; if
 that were the line, TAB would run the command being typed. The one argument is
 fixed and is not read. It is there for such a program to reject, as a CLI11
-program does with an option it does not know.
+program does with an option it does not know. A program that accepts arguments
+it does not know, such as one with `allow_extras`, still runs on TAB, with that
+one argument and none of the line.
+
+For the same reason, completion reads the line as the shell has it, not as
+`main` passes it to `parse`. A program that changes its arguments first, for
+example by dropping a leading word or picking a subcommand from `argv[0]`, gets
+completions for the unchanged line.
 
 The program then classifies those words the way a parse would — which subcommand
 the line has reached, which option is collecting values, which positional's turn
