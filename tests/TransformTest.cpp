@@ -207,6 +207,33 @@ TEST_CASE_METHOD(TApp, "streamTransformCheck", "[transform]") {
     CHECK_NOTHROW(app.parse(""));  // Should use default
 }
 
+TEST_CASE_METHOD(TApp, "streamTransformDeferredDefault", "[transform]") {
+
+    std::map<std::string, Color> color_map = {
+        {"red", Color::kRed},   // User types "red"
+        {"blue", Color::kBlue}  // User types "blue"
+    };
+    Color color = Color::kBlue;
+
+    auto *opt = app.add_option("--color", color)
+                    ->transform(CLI::CheckedTransformer(color_map, CLI::ignore_case))
+                    ->default_val_deferred(Color::kRed);
+
+    CHECK_NOTHROW(app.parse(""));  // Should use default
+    CHECK(color == Color::kRed);
+
+    opt->default_val_deferred("blue");
+    CHECK_NOTHROW(run());
+    CHECK(color == Color::kBlue);
+
+    CHECK_NOTHROW(opt->default_val_deferred("unknown"));
+    args = {"--color", "red"};
+    CHECK_NOTHROW(run());
+    CHECK(color == Color::kRed);
+    args.clear();
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
 #if defined(CLI11_HAS_STRING_VIEW)
 TEST_CASE_METHOD(TApp, "StringViewTransformFn", "[transform]") {
     std::string value;
@@ -814,31 +841,4 @@ TEST_CASE_METHOD(TApp, "defaultTransformStartsFromStoredValueAfterFailure", "[tr
     CHECK(transforms == 3);
     CHECK(number == 3);
     CHECK(opt->empty());
-}
-
-TEST_CASE_METHOD(TApp, "streamTransformDeferredDefault", "[transform]") {
-
-    std::map<std::string, Color> color_map = {
-        {"red", Color::kRed},   // User types "red"
-        {"blue", Color::kBlue}  // User types "blue"
-    };
-    Color color = Color::kBlue;
-
-    auto *opt = app.add_option("--color", color)
-                    ->transform(CLI::CheckedTransformer(color_map, CLI::ignore_case))
-                    ->default_val_deferred(Color::kRed);
-
-    CHECK_NOTHROW(app.parse(""));  // Should use default
-    CHECK(color == Color::kRed);
-
-    opt->default_val_deferred("blue");
-    CHECK_NOTHROW(run());
-    CHECK(color == Color::kBlue);
-
-    CHECK_NOTHROW(opt->default_val_deferred("unknown"));
-    args = {"--color", "red"};
-    CHECK_NOTHROW(run());
-    CHECK(color == Color::kRed);
-    args.clear();
-    CHECK_THROWS_AS(run(), CLI::ValidationError);
 }
