@@ -377,7 +377,7 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
         }
         // strip a trailing comment (quote aware) for section headers so that "[section] # comment"
         // is recognized as a section; value lines handle their own trailing comments later
-        if(line.front() == '[' && line.back() != ']' && line.find_first_of(commentChar) != std::string::npos) {
+        if(line.front() == '[' && line.find_first_of(commentChar) != std::string::npos) {
             std::size_t comment_search = 0;
             while(comment_search < line.size()) {
                 auto test_char = line[comment_search];
@@ -391,10 +391,15 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
                 }
             }
             if(comment_search < line.size() && line[comment_search] == commentChar) {
-                line = detail::trim_copy(line.substr(0, comment_search));
-                len = line.length();
-                if(len < 3) {
-                    continue;
+                auto header = detail::trim_copy(line.substr(0, comment_search));
+                // if the line already ends in ']' the comment may also end that way; only strip if what remains is
+                // still a header, otherwise the comment character is part of the section name
+                if(line.back() != ']' || (!header.empty() && header.back() == ']')) {
+                    line = std::move(header);
+                    len = line.length();
+                    if(len < 3) {
+                        continue;
+                    }
                 }
             }
         }
