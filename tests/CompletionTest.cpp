@@ -105,7 +105,7 @@ TEST_CASE("Completion: the arguments of the run are not the request", "[completi
     // Text with no separator after it is not a word
     set_request("1", {});
     put_env(words_var, "sta");
-    CHECK(parse_reply(app) == ":2\n");
+    CHECK(parse_reply(app) == ":1\n");
     clear_request();
 }
 
@@ -1083,8 +1083,8 @@ TEST_CASE("Completion: degenerate cursor positions reply with nothing", "[comple
     // The cursor is on the program name itself
     CHECK(complete(app, {""}, "0") == ":2\n");
     // Past the last word the shell sent, and a bad index, are both malformed rather than empty
-    CHECK(complete(app, {"start", ""}, "9") == ":2\n");
-    CHECK(complete(app, {""}, "not-a-number") == ":2\n");
+    CHECK(complete(app, {"start", ""}, "9") == ":1\n");
+    CHECK(complete(app, {""}, "not-a-number") == ":1\n");
 }
 
 TEST_CASE("Completion: the reply format is one candidate per line and a directive", "[completion]") {
@@ -1320,6 +1320,23 @@ TEST_CASE("Completion: a request from another protocol version gets no candidate
 
     // and the version the scripts export is the one that is accepted
     CHECK(complete(app, {"sta"}, "1") == "start\n:2\n");
+}
+
+TEST_CASE("Completion: a request without its words gets no candidates", "[completion]") {
+    CLI::App app{"program"};
+    app.add_subcommand("start", "");
+
+    // A script that passed the words as arguments sends the version and the index alone
+    set_request("1", {"sta"});
+    CLI::detail::unset_environment_value(words_var);
+    CHECK(parse_reply(app) == ":1\n");
+    clear_request();
+
+    // An index that is missing or past the words is the same
+    CHECK(complete(app, {"sta"}, "2") == ":1\n");
+    CHECK(complete(app, {"sta"}, "") == ":1\n");
+    // The cursor on the program name has nothing to offer, but it is a valid request
+    CHECK(complete(app, {"sta"}, "0") == ":2\n");
 }
 
 TEST_CASE("Completion: the script asks for the version it was generated against", "[completion]") {

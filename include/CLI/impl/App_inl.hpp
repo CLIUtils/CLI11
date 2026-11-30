@@ -1506,13 +1506,16 @@ CLI11_INLINE void App::_complete_intercept() const {
         start = end + 1;
     }
 
+    auto unusable = []() {
+        CompletionReply error;
+        error.directive = CompletionDirective::Error;
+        return CallForCompletion(format_completion_reply(error));
+    };
+
     int proto = 0;
     // A missing version is as bad as a wrong one, because each generated script exports it.
-    if(!detail::lexical_cast(proto_string, proto) || proto != CLI11_COMPLETE_PROTO_VERSION) {
-        CompletionReply unusable;
-        unusable.directive = CompletionDirective::Error;
-        throw CallForCompletion(format_completion_reply(unusable));
-    }
+    if(!detail::lexical_cast(proto_string, proto) || proto != CLI11_COMPLETE_PROTO_VERSION)
+        throw unusable();
 
     CompletionReply reply;
     reply.directive = CompletionDirective::NoFileComp;
@@ -1531,9 +1534,11 @@ CLI11_INLINE void App::_complete_intercept() const {
         throw CallForCompletion(detail::format_completion_reply_bash(reply, word, typed.kept));
     }
 
+    // The cursor is on one of the words or on the program name. Anything else is a request in another format, such as
+    // one from a script that passed the words as arguments.
     std::size_t index = 0;
-    if(!detail::lexical_cast(index_string, index))
-        index = 0;
+    if(!detail::lexical_cast(index_string, index) || index > words.size())
+        throw unusable();
 
     // The shell counts the program name as word 0. get_completions counts the arguments only. A cursor on the program
     // name has no completions.
