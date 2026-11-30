@@ -1452,7 +1452,9 @@ TEST_CASE("Completion: the bash script is filled in for the program", "[completi
     // The function is named after the program, sanitized into something a shell will accept
     CHECK(script.find("\n_cli11_complete_my_prog_exe() {\n") != std::string::npos);
     // and the same name has to be the one registered, against the unsanitized program name
-    CHECK(script.find("\ncomplete -F _cli11_complete_my_prog_exe 'my-prog.exe'\n") != std::string::npos);
+    CHECK(script.find("\n    complete -F _cli11_complete_my_prog_exe 'my-prog.exe'\n") != std::string::npos);
+    // bash 3.2 has no compopt, so readline's file completion takes the paths
+    CHECK(script.find("\n    complete -o default -F _cli11_complete_my_prog_exe 'my-prog.exe'\n") != std::string::npos);
 
     CHECK(script.find("@FUNCTION@") == std::string::npos);
     CHECK(script.find("@PROGRAM@") == std::string::npos);
@@ -1496,7 +1498,7 @@ TEST_CASE("Completion: a marker after an option that is full starts positional-o
 TEST_CASE("Completion: the script is registered for the basename of the program", "[completion]") {
     CLI::App app{"program", "/usr/local/bin/my-prog"};
     const std::string script = app.get_completion_script("bash");
-    CHECK(script.find("\ncomplete -F _cli11_complete_my_prog 'my-prog'\n") != std::string::npos);
+    CHECK(script.find("\n    complete -F _cli11_complete_my_prog 'my-prog'\n") != std::string::npos);
 
     CLI::App windows{"program", "C:\\tools\\my-prog.exe"};
     CHECK(windows.get_completion_script("bash").find(" 'my-prog.exe'\n") != std::string::npos);

@@ -319,9 +319,13 @@ expect 1 "" "st"
 prog=${real}
 
 # Nothing is registered for bash to fall back on when the function offers nothing, which is what keeps a reply that
-# cannot be used from turning into a list of files
+# cannot be used from turning into a list of files. bash 3.2 falls back to readline's file completion for its paths.
 registered=$(complete -p completion)
-if [[ ${registered} != "complete -F _cli11_complete_completion completion" ]]; then
+want_registered="complete -F _cli11_complete_completion completion"
+if (( BASH_VERSINFO[0] < 4 )); then
+    want_registered="complete -o default -F _cli11_complete_completion completion"
+fi
+if [[ ${registered} != "${want_registered}" ]]; then
     echo "FAIL: registered as [${registered}]" >&2
     exit 1
 fi
@@ -334,13 +338,21 @@ touch "${scratch}/alpha.txt" "${scratch}/a star*.txt"
 mkdir "${scratch}/bdir"
 prog="$(cd "$(dirname "${real}")" && pwd)/$(basename "${real}")"
 pushd "${scratch}" > /dev/null || exit 1
-expect 2 "alpha.txt" "--config" "al"
-expect 2 "bdir" "--workdir" ""
+if (( BASH_VERSINFO[0] >= 4 )); then
+    expect 2 "alpha.txt" "--config" "al"
+    expect 2 "bdir" "--workdir" ""
+    expect 3 "alpha.txt" "--config" "=" "al"
+    # A name is taken as it is, whatever is in it
+    expect 2 "a star*.txt" "--config" 'a\ '
+    expect 2 "a star*.txt" "--config" '"a '
+else
+    # Left empty for readline, which quotes the names and marks the directories
+    expect 2 "" "--config" "al"
+    expect 2 "" "--workdir" ""
+    expect 3 "" "--config" "=" "al"
+fi
+# Readline would complete the whole word, so a value attached to a short name is found here on every version
 expect 1 "-calpha.txt" "-cal"
-expect 3 "alpha.txt" "--config" "=" "al"
-# A name is taken as it is, whatever is in it
-expect 2 "a star*.txt" "--config" 'a\ '
-expect 2 "a star*.txt" "--config" '"a '
 popd > /dev/null || exit 1
 rm -rf "${scratch}"
 prog=${real}

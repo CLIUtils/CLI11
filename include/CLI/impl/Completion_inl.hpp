@@ -364,6 +364,11 @@ CLI11_INLINE std::string completion_script_bash(const std::string &program_name,
         _filedir "$@"
         return
     fi
+    # bash 3.2 has no compopt, so names found here would go on the line unquoted and without a slash. Readline's own
+    # file completion does both, and -o default hands an empty reply to it. A lead or strip still needs compgen.
+    if (( BASH_VERSINFO[0] < 4 && ${#COMPREPLY[@]} == 0 )) && [[ -z ${lead}${strip} ]]; then
+        return
+    fi
     local kind=-f line
     if [[ ${1-} == -d ]]; then
         kind=-d
@@ -459,7 +464,8 @@ CLI11_INLINE std::string completion_script_bash(const std::string &program_name,
     fi
 
     # The shell completes paths when the reply asks for them, or when the reply has no candidates and does not forbid
-    # paths. No fallback is registered with bash, so a reply that is not valid offers nothing.
+    # paths. On bash 4 no fallback is registered, so a reply that is not valid offers nothing. bash 3.2 registers
+    # -o default for its paths, so there an empty reply lists files.
     # `cur` is the value typed so far, which _files reads.
     local paths=""
     if (( (directive & 8) != 0 )); then
@@ -507,7 +513,11 @@ CLI11_INLINE std::string completion_script_bash(const std::string &program_name,
     return 0
 }
 
-complete -F @FUNCTION@ @PROGRAM@
+if (( BASH_VERSINFO[0] < 4 )); then
+    complete -o default -F @FUNCTION@ @PROGRAM@
+else
+    complete -F @FUNCTION@ @PROGRAM@
+fi
 )bash";
 
     // Single quotes take everything literally except another single quote
