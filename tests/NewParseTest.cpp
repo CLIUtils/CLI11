@@ -8,10 +8,10 @@
 
 #include <complex>
 #include <cstdint>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
-#include <sstream>
 
 using cx = std::complex<double>;
 
@@ -675,7 +675,6 @@ TEST_CASE("Issue984: direct argument counts are preserved", "[issue984]") {
     CHECK_FALSE(legacy.get_details().has_count);
     CHECK_FALSE(legacy.get_details().has_received);
     CHECK(std::string(legacy.what()) == "Original message");
-
 }
 
 TEST_CASE("Issue984: AtLeast and AtMost preserve limits", "[issue984]") {
@@ -744,12 +743,10 @@ TEST_CASE_METHOD(TApp, "Issue984: real parsing error preserves context", "[issue
     try {
         run();
         FAIL("Expected an ArgumentMismatch");
-    }
-    catch(const CLI::ArgumentMismatch &error) {
+    } catch(const CLI::ArgumentMismatch &error) {
         const auto &details = error.get_details();
 
-        CHECK(details.reason ==
-              CLI::ArgumentMismatch::Reason::AtLeast);
+        CHECK(details.reason == CLI::ArgumentMismatch::Reason::AtLeast);
 
         CHECK(details.option_name == "--numbers");
 
@@ -763,8 +760,7 @@ TEST_CASE_METHOD(TApp, "Issue984: real parsing error preserves context", "[issue
     }
 }
 
-
-//Test that shows applications can access information to produce custom messages
+// Test that shows applications can access information to produce custom messages
 TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
     CLI::App app{"Issue984 integration test"};
     std::vector<int> numbers;
@@ -776,11 +772,9 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
         const auto *mismatch = dynamic_cast<const CLI::ArgumentMismatch *>(&error);
         if(mismatch != nullptr) {
             const auto &details = mismatch->get_details();
-            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast &&
-               details.has_count && details.has_received) {
-                return std::string("Please provide at least ") + std::to_string(details.count) +
-                       " numbers for " + details.option_name + ". You provided only " +
-                       std::to_string(details.received) + ".\n";
+            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast && details.has_count && details.has_received) {
+                return std::string("Please provide at least ") + std::to_string(details.count) + " numbers for " +
+                       details.option_name + ". You provided only " + std::to_string(details.received) + ".\n";
             }
         }
         return CLI::FailureMessage::simple(current_app, error);
@@ -892,10 +886,10 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
         const auto *conversion = dynamic_cast<const CLI::ConversionError *>(&error);
         if(conversion != nullptr) {
             const auto &details = conversion->get_details();
-            if(details.reason == CLI::ConversionError::Reason::FailedConversion &&
-               details.has_input_values && details.input_values.size() == 1) {
-                return std::string("Invalid input '") + details.input_values[0] + "' for " +
-                       details.option_name + ". Please enter a valid number.\n";
+            if(details.reason == CLI::ConversionError::Reason::FailedConversion && details.has_input_values &&
+               details.input_values.size() == 1) {
+                return std::string("Invalid input '") + details.input_values[0] + "' for " + details.option_name +
+                       ". Please enter a valid number.\n";
             }
         }
         return CLI::FailureMessage::simple(current_app, error);

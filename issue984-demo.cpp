@@ -16,11 +16,9 @@ int main(int argc, char **argv) {
         const auto *mismatch = dynamic_cast<const CLI::ArgumentMismatch *>(&error);
         if(mismatch != nullptr) {
             const auto &details = mismatch->get_details();
-            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast &&
-               details.has_count && details.has_received) {
-                return std::string("Please provide at least ") + std::to_string(details.count) +
-                       " numbers for " + details.option_name + ". You provided only " +
-                       std::to_string(details.received) + ".\n";
+            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast && details.has_count && details.has_received) {
+                return std::string("Please provide at least ") + std::to_string(details.count) + " numbers for " +
+                       details.option_name + ". You provided only " + std::to_string(details.received) + ".\n";
             }
         }
         // Preserve normal behavior for unrelated errors.
@@ -37,4 +35,3 @@ int main(int argc, char **argv) {
     std::cout << "Successfully parsed " << numbers.size() << " numbers.\n";
     return 0;
 }
-
