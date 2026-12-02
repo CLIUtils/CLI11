@@ -771,6 +771,43 @@ TEST_CASE("Validators: OrAcceptsAlternativeValidationErrors", "[helpers]") {
     CHECK((empty_error | success)("one").empty());
 }
 
+TEST_CASE("Validators: NotInvertsValidationErrors", "[helpers]") {
+    CLI::Validator success([](std::string &) { return std::string{}; }, "SUCCESS");
+    CLI::Validator failure([](std::string &) -> std::string { throw CLI::ValidationError("rejected"); }, "FAILURE");
+    CLI::Validator empty_error([](std::string &) -> std::string { throw CLI::ValidationError(""); }, "EMPTY_ERROR");
+    CLI::Validator returned_error([](std::string &) { return std::string("rejected"); }, "RETURNED_ERROR");
+
+    CHECK((!success)("one") == "check SUCCESS succeeded improperly");
+    CHECK((!failure)("one").empty());
+    CHECK((!empty_error)("one").empty());
+    CHECK((!returned_error)("one").empty());
+    CHECK((!!success)("one").empty());
+    CHECK_FALSE((!!failure)("one").empty());
+
+    CLI::Validator broken([](std::string &) -> std::string { throw std::logic_error("unexpected"); }, "BROKEN");
+    CHECK_THROWS_AS((!broken)("one"), std::logic_error);
+}
+
+TEST_CASE_METHOD(TApp, "Validators: NegatedThrowingValidatorOption", "[helpers]") {
+    CLI::Validator forbidden(
+        [](std::string &input) {
+            if(input == "blocked") {
+                return std::string{};
+            }
+            throw CLI::ValidationError("not blocked");
+        },
+        "BLOCKED");
+    std::string value;
+    app.add_option("--value", value)->check(!forbidden);
+
+    args = {"--value", "allowed"};
+    CHECK_NOTHROW(run());
+    CHECK(value == "allowed");
+
+    args = {"--value", "blocked"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
 TEST_CASE("Validators: CombinedOrRange", "[helpers]") {
     auto crange = CLI::Range(0, 4) | CLI::Range(8, 12);
 
