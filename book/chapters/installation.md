@@ -349,8 +349,8 @@ for more details.
 If you are not worried about latest features or recent bug fixes, you can
 install a stable version of CLI11 using:
 
-`sudo apt install libcli11-dev` for Ubuntu, or: `sudo dnf install cli11-devel`
-on Fedora/Almalinux.
+`sudo apt install libcli11-dev` for Ubuntu, `sudo dnf install cli11-devel` on
+Fedora/Almalinux, or `sudo zypper install cli11-devel` on openSUSE.
 
 Then, in your CMake project, just call:
 
