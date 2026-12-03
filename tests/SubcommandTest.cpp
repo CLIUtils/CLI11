@@ -2535,7 +2535,7 @@ TEST_CASE_METHOD(TApp, "SubcommandTypoSuggestion", "[subcom][issue1149]") {
 
     app.failure_message(CLI::FailureMessage::suggest);
 
-    args = {"instal"};
+    args = {"instal"};  // codespell:ignore instal
 
     try {
         run();
@@ -2556,7 +2556,7 @@ TEST_CASE_METHOD(TApp, "SubcommandOrderInMessage", "[subcom]") {
 
     app.failure_message(CLI::FailureMessage::suggest);
 
-    args = {"instal", "test"};
+    args = {"instal", "test"};  // codespell:ignore instal
 
     try {
         run();
@@ -2567,8 +2567,7 @@ TEST_CASE_METHOD(TApp, "SubcommandOrderInMessage", "[subcom]") {
 
         CHECK(app.exit(e, out, err) == e.get_exit_code());
 
-        CHECK_THAT(err.str(), Contains("Did you mean 'install'?") && Contains("instal test"));
+        CHECK_THAT(err.str(),
+                   Contains("Did you mean 'install'?") && Contains("instal test"));  // codespell:ignore instal
     }
 }
-
-

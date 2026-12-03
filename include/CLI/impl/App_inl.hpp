@@ -2816,12 +2816,12 @@ CLI11_INLINE size_t levenshtein_score(std::vector<size_t> &scores, std::string &
         scores[idx0] = i;
         for(size_t j = 1; j <= s2.length(); j++) {
             scores[(2 * j) + idx0] =
-                std::min({/* Insertion Cost */
-                          scores[2 * j + idx1] + 1,
-                          /* Deletion Cost */
-                          scores[2 * (j - 1) + idx0] + 1,
-                          /* Substitution Cost */
-                          scores[2 * (j - 1) + idx1] + static_cast<size_t>(s1[i - 1] != s2[j - 1])});
+                (std::min)({/* Insertion Cost */
+                            scores[2 * j + idx1] + 1,
+                            /* Deletion Cost */
+                            scores[2 * (j - 1) + idx0] + 1,
+                            /* Substitution Cost */
+                            scores[2 * (j - 1) + idx1] + static_cast<size_t>(s1[i - 1] != s2[j - 1])});
         }
         std::swap(idx0, idx1);
     }
@@ -2850,7 +2850,7 @@ CLI11_INLINE std::string suggest(const App *app, const Error &e) {
         return message;
     }
 
-    size_t currentScore = std::numeric_limits<int>::max();
+    size_t currentScore = (std::numeric_limits<int>::max)();
     std::vector<size_t> buffer{};
     std::string suggestion{};
     for(auto &subcommand : app->get_subcommands(nullptr)) {
