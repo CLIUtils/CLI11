@@ -2804,7 +2804,7 @@ namespace FailureMessage {
 CLI11_INLINE size_t levenshtein_score(std::vector<size_t> &scores, std::string &s1, std::string &s2) {
     scores.clear();
     // We intersperse the two lists for data locality. [(0,0), (1,0), (0,1), (1,1), ...]
-    scores.reserve((s2.length() + 1) * 2);
+    scores.resize((s2.length() + 1) * 2);
     size_t idx0 = 1;
     size_t idx1 = 0;
 
