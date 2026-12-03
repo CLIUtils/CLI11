@@ -767,32 +767,54 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
     app.add_option("--numbers", numbers)->expected(3);
 
     bool formatter_called = false;
-    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
-        formatter_called = true;
-        const auto *mismatch = dynamic_cast<const CLI::ArgumentMismatch *>(&error);
-        if(mismatch != nullptr) {
-            const auto &details = mismatch->get_details();
-            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast && details.has_count && details.has_received) {
-                return std::string("Please provide at least ") + std::to_string(details.count) + " numbers for " +
-                       details.option_name + ". You provided only " + std::to_string(details.received) + ".\n";
+    const CLI::ArgumentMismatch *caught_error = nullptr;
+
+    app.failure_message(
+        [&formatter_called, &caught_error](
+            const CLI::App *current_app,
+            const CLI::Error &error) {
+
+            formatter_called = true;
+
+            const auto *mismatch =
+                (caught_error == &error) ? caught_error : nullptr;
+
+            if(mismatch != nullptr) {
+                const auto &details = mismatch->get_details();
+
+                if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast &&
+                   details.has_count && details.has_received) {
+                    return std::string("Please provide at least ") +
+                           std::to_string(details.count) +
+                           " numbers for " + details.option_name +
+                           ". You provided only " +
+                           std::to_string(details.received) + ".\n";
+                }
             }
-        }
-        return CLI::FailureMessage::simple(current_app, error);
-    });
+
+            return CLI::FailureMessage::simple(current_app, error);
+        });
 
     const char *argv[] = {"issue984-demo", "--numbers", "10"};
+
     try {
         app.parse(3, argv);
         FAIL("Expected a CLI::ArgumentMismatch exception");
     } catch(const CLI::ArgumentMismatch &error) {
+        caught_error = &error;
+
         std::ostringstream out;
         std::ostringstream err;
+
         const int exit_code = app.exit(error, out, err);
+
+        caught_error = nullptr;
 
         CHECK(formatter_called);
         CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
         CHECK(out.str().empty());
-        CHECK(err.str() == "Please provide at least 3 numbers for --numbers. You provided only 1.\n");
+        CHECK(err.str() ==
+              "Please provide at least 3 numbers for --numbers. You provided only 1.\n");
     }
 }
 
@@ -881,9 +903,10 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
     app.add_option("--age", age);
 
     bool formatter_called = false;
-    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
+    const CLI::ConversionError *caught_error = nullptr;
+    app.failure_message([&formatter_called, &caught_error](const CLI::App *current_app, const CLI::Error &error) {
         formatter_called = true;
-        const auto *conversion = dynamic_cast<const CLI::ConversionError *>(&error);
+        const auto *conversion = (caught_error == &error) ? caught_error : nullptr;
         if(conversion != nullptr) {
             const auto &details = conversion->get_details();
             if(details.reason == CLI::ConversionError::Reason::FailedConversion && details.has_input_values &&
@@ -900,9 +923,11 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
         app.parse(3, argv);
         FAIL("Expected a CLI::ConversionError");
     } catch(const CLI::ConversionError &error) {
+        caught_error = &error;
         std::ostringstream out;
         std::ostringstream err;
         const int exit_code = app.exit(error, out, err);
+        caught_error = nullptr;
 
         CHECK(formatter_called);
         CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ConversionError));
@@ -911,6 +936,8 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
     }
 }
 
+
+// Tests for ExtrasError
 TEST_CASE("Issue984: ExtrasError preserves unexpected arguments", "[issue984]") {
     using Extras = CLI::ExtrasError;
 
@@ -990,12 +1017,11 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
     CLI::App app{"Issue984 extras integration test"};
 
     bool formatter_called = false;
-
-    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
-        formatter_called = true;
-
-        const auto *extras = dynamic_cast<const CLI::ExtrasError *>(&error);
-
+    const CLI::ExtrasError *caught_error = nullptr;
+    app.failure_message([&formatter_called, &caught_error](const CLI::App *current_app, const CLI::Error &error) {
+    formatter_called = true;
+    const auto *extras = (caught_error == &error) ? caught_error : nullptr;
+        
         if(extras != nullptr) {
             const auto &details = extras->get_details();
 
@@ -1025,10 +1051,12 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
         app.parse(3, argv);
         FAIL("Expected a CLI::ExtrasError exception");
     } catch(const CLI::ExtrasError &error) {
+        caught_error = &error;
         std::ostringstream out;
         std::ostringstream err;
 
         const int exit_code = app.exit(error, out, err);
+        caught_error = nullptr;
 
         CHECK(formatter_called);
 
@@ -1040,6 +1068,8 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
     }
 }
 
+
+// Tests for RequiredError
 TEST_CASE("Issue984: RequiredError preserves named requirements", "[issue984]") {
     using Required = CLI::RequiredError;
 
@@ -1119,7 +1149,8 @@ TEST_CASE("Issue984: RequiredError preserves option count requirements", "[issue
 
         {0, 1, 2, "Requires at most 1 options be given from [--first,--second]"},
 
-        {0, 2, 3, "Requires at most 2 options be used but 3 were given from [--first,--second]"}};
+        {0, 2, 3, "Requires at most 2 options be used but 3 were given from [--first,--second]"}
+    };
 
     for(const auto &test : cases) {
         const auto error = Required::Option(test.min_count, test.max_count, test.used_count, option_list);
@@ -1258,11 +1289,10 @@ TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]
     app.require_option(2, 0);
 
     bool formatter_called = false;
-
-    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
+    const CLI::RequiredError *caught_error = nullptr;
+    app.failure_message([&formatter_called, &caught_error](const CLI::App *current_app, const CLI::Error &error) {
         formatter_called = true;
-
-        const auto *required = dynamic_cast<const CLI::RequiredError *>(&error);
+        const auto *required = (caught_error == &error) ? caught_error : nullptr;
 
         if(required != nullptr) {
             const auto &details = required->get_details();
@@ -1284,10 +1314,12 @@ TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]
         app.parse(2, argv);
         FAIL("Expected a CLI::RequiredError exception");
     } catch(const CLI::RequiredError &error) {
+        caught_error = &error;
         std::ostringstream out;
         std::ostringstream err;
 
         const int exit_code = app.exit(error, out, err);
+        caught_error = nullptr;
 
         CHECK(formatter_called);
 
