@@ -1210,11 +1210,13 @@ option_groups. These are:
   returns a pointer to the created option.
 - `.set_help_all_flag(name, message)`: Set the help all flag name and message,
   returns a pointer to the created option. Expands subcommands.
-- `.failure_message(func)`: Set the failure message function. Three are provided:
-  - `CLI::FailureMessage::simple` (default): Print the command to get more information
+- `.failure_message(func)`: Set the failure message function. Three are
+  provided:
+  - `CLI::FailureMessage::simple` (default): Print the command to get more
+    information
   - `CLI::FailureMessage::help`: Print the error-specific message
-  - `CLI::FailureMessage::suggest`: Suggest the first matching subcommand with the
-    closest Levenshtein distance
+  - `CLI::FailureMessage::suggest`: Suggest the first matching subcommand with
+    the closest Levenshtein distance
 - `.group(name)`: Set a group name, defaults to `"Subcommands"`. Setting an
   empty string for the name will be hide the subcommand.
 - `[option_name]`: retrieve a const pointer to an option given by `option_name`
