@@ -786,9 +786,10 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    const char *argv[] = {"issue984-demo", "--numbers", "10"};
+    
 
     try {
+        const char *argv[] = {"issue984-demo", "--numbers", "10"};
         app.parse(3, argv);
         FAIL("Expected a CLI::ArgumentMismatch exception");
     } catch(const CLI::ArgumentMismatch &error) {
@@ -908,8 +909,9 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    const char *argv[] = {"issue984-conversion-demo", "--age", "abc"};
+    
     try {
+        const char *argv[] = {"issue984-conversion-demo", "--age", "abc"};
         app.parse(3, argv);
         FAIL("Expected a CLI::ConversionError");
     } catch(const CLI::ConversionError &error) {
@@ -985,9 +987,8 @@ TEST_CASE("Issue984: real ExtrasError preserves parser context", "[issue984]") {
         expected.resize(1);
     }
 
-    const char *argv[] = {"issue984-extras-demo", "--unknown", "extra"};
-
     try {
+        const char *argv[] = {"issue984-extras-demo", "--unknown", "extra"};
         app.parse(3, argv);
         FAIL("Expected an ExtrasError");
     } catch(const CLI::ExtrasError &error) {
@@ -1295,9 +1296,8 @@ TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    const char *argv[] = {"issue984-required-demo", "--first"};
-
     try {
+        const char *argv[] = {"issue984-required-demo", "--first"};
         app.parse(2, argv);
         FAIL("Expected a CLI::RequiredError exception");
     } catch(const CLI::RequiredError &error) {
