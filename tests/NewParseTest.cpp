@@ -786,8 +786,6 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    
-
     try {
         const char *argv[] = {"issue984-demo", "--numbers", "10"};
         app.parse(3, argv);
@@ -909,7 +907,6 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    
     try {
         const char *argv[] = {"issue984-conversion-demo", "--age", "abc"};
         app.parse(3, argv);
