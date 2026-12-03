@@ -1032,7 +1032,6 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    
     try {
         const char *argv[] = {"issue984-extras-demo", "--unknown", "extra"};
         app.parse(3, argv);
