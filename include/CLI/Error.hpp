@@ -312,7 +312,7 @@ class ArgumentMismatch : public ParseError {
 
     /// Original context for constructing an ArgumentMismatch message.
     /// count means the expected count, minimum/maximum count, or per-element count,
-    /// depending on reason. A missing count is distinguished from the value zero.
+    /// depending on the reason, a missing count is distinguished from the value zero.
     struct Details {
         Reason reason{Reason::Unknown};
         std::string option_name{};
@@ -411,17 +411,47 @@ class ExcludesError : public ParseError {
 /// Thrown when too many positionals or options are found
 class ExtrasError : public ParseError {
     CLI11_ERROR_DEF(ParseError, ExtrasError)
+
+  public:
+    /// Information available when the extras error was created.
+    struct Details {
+        std::string app_name{};
+        bool has_app_name{false};
+        std::vector<std::string> unexpected_args{};
+        bool has_unexpected_args{false};
+    };
+
+  private:
+    Details details_{};
+
+  public:
+    /// Read the unexpected arguments without parsing what().
+    CLI11_NODISCARD const Details &get_details() const {
+        return details_;
+    }
+
     explicit ExtrasError(std::vector<std::string> args)
-        : ExtrasError((args.size() > 1 ? "The following arguments were not expected: "
-                                       : "The following argument was not expected: ") +
+        : ExtrasError((args.size() > 1
+                           ? "The following arguments were not expected: "
+                           : "The following argument was not expected: ") +
                           detail::join(args, " "),
-                      ExitCodes::ExtrasError) {}
+                      ExitCodes::ExtrasError) {
+        details_.unexpected_args = std::move(args);
+        details_.has_unexpected_args = true;
+    }
+
     ExtrasError(const std::string &name, std::vector<std::string> args)
         : ExtrasError((name.empty() ? std::string{} : name + ": ") +
-                          (args.size() > 1 ? "The following arguments were not expected: "
-                                           : "The following argument was not expected: ") +
+                          (args.size() > 1
+                               ? "The following arguments were not expected: "
+                               : "The following argument was not expected: ") +
                           detail::join(args, " "),
-                      ExitCodes::ExtrasError) {}
+                      ExitCodes::ExtrasError) {
+        details_.app_name = name;
+        details_.has_app_name = true;
+        details_.unexpected_args = std::move(args);
+        details_.has_unexpected_args = true;
+    }
 };
 
 /// Thrown when extra values are found in an INI file

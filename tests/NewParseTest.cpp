@@ -648,7 +648,7 @@ TEST_CASE_METHOD(TApp, "vectorComplex", "[newparse]") {
 }
 
 // Added regression tests to test changes implemented in Error.hpp to solve issue 984
-
+// Tests for argumentMismatch
 TEST_CASE("Issue984: direct argument counts are preserved", "[issue984]") {
     using Mismatch = CLI::ArgumentMismatch;
 
@@ -908,5 +908,151 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
         CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ConversionError));
         CHECK(out.str().empty());
         CHECK(err.str() == "Invalid input 'abc' for --age. Please enter a valid number.\n");
+    }
+}
+
+TEST_CASE("Issue984: ExtrasError preserves unexpected arguments", "[issue984]") {
+    using Extras = CLI::ExtrasError;
+
+    const std::vector<std::string> inputs{"--unknown", "two words"};
+    const Extras named("myapp", inputs);
+    const auto &details = named.get_details();
+
+    CHECK(details.has_app_name);
+    CHECK(details.app_name == "myapp");
+    CHECK(details.has_unexpected_args);
+    CHECK(details.unexpected_args == inputs);
+
+    CHECK(std::string(named.what()) ==
+          "myapp: The following arguments were not expected: --unknown two words");
+
+    CHECK(named.get_exit_code() ==
+          static_cast<int>(CLI::ExitCodes::ExtrasError));
+
+    CHECK(named.get_name() == "ExtrasError");
+
+    // Constructor without an application name.
+    const Extras unnamed(std::vector<std::string>{"--unknown"});
+
+    CHECK_FALSE(unnamed.get_details().has_app_name);
+    CHECK(unnamed.get_details().app_name.empty());
+    CHECK(unnamed.get_details().has_unexpected_args);
+    REQUIRE(unnamed.get_details().unexpected_args.size() == 1);
+    CHECK(unnamed.get_details().unexpected_args[0] == "--unknown");
+
+    CHECK(std::string(unnamed.what()) ==
+          "The following argument was not expected: --unknown");
+
+    // Empty information was supplied.
+    const Extras empty("", std::vector<std::string>{});
+
+    CHECK(empty.get_details().has_app_name);
+    CHECK(empty.get_details().app_name.empty());
+    CHECK(empty.get_details().has_unexpected_args);
+    CHECK(empty.get_details().unexpected_args.empty());
+
+    // Legacy constructor has no structured information.
+    const Extras legacy("Existing message", CLI::ExitCodes::ExtrasError);
+
+    CHECK_FALSE(legacy.get_details().has_app_name);
+    CHECK_FALSE(legacy.get_details().has_unexpected_args);
+    CHECK(legacy.get_details().unexpected_args.empty());
+    CHECK(std::string(legacy.what()) == "Existing message");
+}
+
+TEST_CASE("Issue984: real ExtrasError preserves parser context", "[issue984]") {
+    CLI::App app{"Issue984 extras integration test"};
+
+    std::vector<std::string> expected{"--unknown", "extra"};
+
+    SECTION("Default extras mode") {
+        app.allow_extras(CLI::ExtrasMode::Error);
+    }
+
+    SECTION("Immediate extras mode") {
+        app.allow_extras(CLI::ExtrasMode::ErrorImmediately);
+        expected.resize(1);
+    }
+
+    const char *argv[] = {
+        "issue984-extras-demo",
+        "--unknown",
+        "extra"
+    };
+
+    try {
+        app.parse(3, argv);
+        FAIL("Expected an ExtrasError");
+    } catch(const CLI::ExtrasError &error) {
+        const auto &details = error.get_details();
+
+        CHECK(details.has_app_name);
+        CHECK(details.app_name == "issue984-extras-demo");
+        CHECK(details.has_unexpected_args);
+        CHECK(details.unexpected_args == expected);
+
+        CHECK(error.get_exit_code() ==
+              static_cast<int>(CLI::ExitCodes::ExtrasError));
+    }
+}
+
+TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]") {
+    CLI::App app{"Issue984 extras integration test"};
+
+    bool formatter_called = false;
+
+    app.failure_message([&formatter_called](const CLI::App *current_app,
+                                           const CLI::Error &error) {
+        formatter_called = true;
+
+        const auto *extras = dynamic_cast<const CLI::ExtrasError *>(&error);
+
+        if(extras != nullptr) {
+            const auto &details = extras->get_details();
+
+            if(details.has_unexpected_args) {
+                std::string message = "Unexpected arguments";
+
+                if(details.has_app_name && !details.app_name.empty()) {
+                    message += " for " + details.app_name;
+                }
+
+                message += ":";
+
+                for(const auto &arg : details.unexpected_args) {
+                    message += " [" + arg + "]";
+                }
+
+                return message + ".\n";
+            }
+        }
+
+        return CLI::FailureMessage::simple(current_app, error);
+    });
+
+    const char *argv[] = {
+        "issue984-extras-demo",
+        "--unknown",
+        "extra"
+    };
+
+    try {
+        app.parse(3, argv);
+        FAIL("Expected a CLI::ExtrasError exception");
+    } catch(const CLI::ExtrasError &error) {
+        std::ostringstream out;
+        std::ostringstream err;
+
+        const int exit_code = app.exit(error, out, err);
+
+        CHECK(formatter_called);
+
+        CHECK(exit_code ==
+              static_cast<int>(CLI::ExitCodes::ExtrasError));
+
+        CHECK(out.str().empty());
+
+        CHECK(err.str() ==
+              "Unexpected arguments for issue984-extras-demo: [--unknown] [extra].\n");
     }
 }
