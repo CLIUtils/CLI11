@@ -1569,7 +1569,7 @@ CLI11_INLINE void App::_process_requirements() {
         }
         // Required but empty
         if(opt->get_required() && opt->count() == 0) {
-            throw RequiredError(opt->get_name());
+            throw RequiredError::MissingOption(opt->get_name());
         }
         // Requires
         for(const Option *opt_req : opt->needs_)
@@ -1582,10 +1582,10 @@ CLI11_INLINE void App::_process_requirements() {
     }
     // check for the required number of subcommands
     if(require_subcommand_min_ > 0) {
-        auto selected_subcommands = get_subcommands();
-        if(require_subcommand_min_ > selected_subcommands.size())
-            throw RequiredError::Subcommand(require_subcommand_min_);
-    }
+    auto selected_subcommands = get_subcommands();
+    if(require_subcommand_min_ > selected_subcommands.size())
+        throw RequiredError::Subcommand(require_subcommand_min_, selected_subcommands.size());
+}
 
     // Max error cannot occur, the extra subcommand will parse as an ExtrasError or a remaining item.
 
@@ -1637,8 +1637,12 @@ CLI11_INLINE void App::_process_requirements() {
         }
 
         if(sub->required_ && sub->count_all() == 0) {
-            throw(CLI::RequiredError(sub->get_display_name()));
-        }
+            if(sub->get_name().empty()) {
+                throw RequiredError::MissingOptionGroup(sub->get_display_name());
+            }
+            
+        throw RequiredError::MissingSubcommand(sub->get_display_name());
+    }
     }
 }
 

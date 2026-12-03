@@ -1056,3 +1056,290 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
               "Unexpected arguments for issue984-extras-demo: [--unknown] [extra].\n");
     }
 }
+
+
+TEST_CASE("Issue984: RequiredError preserves named requirements", "[issue984]") {
+    using Required = CLI::RequiredError;
+
+    const Required named("--input");
+    const auto &details = named.get_details();
+
+    CHECK(details.reason == Required::Reason::MissingNamedItem);
+    CHECK(details.item_name == "--input");
+    CHECK_FALSE(details.has_min_count);
+    CHECK_FALSE(details.has_max_count);
+    CHECK_FALSE(details.has_used_count);
+
+    CHECK(std::string(named.what()) == "--input is required");
+    CHECK(named.get_exit_code() ==
+          static_cast<int>(CLI::ExitCodes::RequiredError));
+
+    // Legacy message-only constructor.
+    const Required legacy("Original message", CLI::ExitCodes::RequiredError);
+
+    CHECK(legacy.get_details().reason == Required::Reason::Unknown);
+    CHECK(legacy.get_details().item_name.empty());
+    CHECK_FALSE(legacy.get_details().has_min_count);
+    CHECK_FALSE(legacy.get_details().has_max_count);
+    CHECK_FALSE(legacy.get_details().has_used_count);
+    CHECK(std::string(legacy.what()) == "Original message");
+}
+
+TEST_CASE("Issue984: RequiredError preserves subcommand counts", "[issue984]") {
+    using Required = CLI::RequiredError;
+
+    const auto single = Required::Subcommand(1);
+    const auto &single_details = single.get_details();
+
+    CHECK(single_details.reason == Required::Reason::SubcommandCount);
+    CHECK(single_details.has_min_count);
+    CHECK(single_details.min_count == 1);
+    CHECK_FALSE(single_details.has_max_count);
+    CHECK_FALSE(single_details.has_used_count);
+    CHECK(std::string(single.what()) == "A subcommand is required");
+
+    const auto multiple = Required::Subcommand(3, 1);
+    const auto &multiple_details = multiple.get_details();
+
+    CHECK(multiple_details.reason == Required::Reason::SubcommandCount);
+    CHECK(multiple_details.has_min_count);
+    CHECK(multiple_details.min_count == 3);
+    CHECK(multiple_details.has_used_count);
+    CHECK(multiple_details.used_count == 1);
+    CHECK(std::string(multiple.what()) ==
+          "Requires at least 3 subcommands");
+
+    // Zero is a known number of selected subcommands.
+    const auto zero = Required::Subcommand(1, 0);
+
+    CHECK(zero.get_details().has_used_count);
+    CHECK(zero.get_details().used_count == 0);
+}
+
+TEST_CASE("Issue984: RequiredError preserves option count requirements", "[issue984]") {
+    using Required = CLI::RequiredError;
+
+    const std::string option_list = "--first,--second";
+
+    struct TestData {
+        std::size_t min_count;
+        std::size_t max_count;
+        std::size_t used_count;
+        std::string message;
+    };
+
+    const TestData cases[] = {
+        {1, 1, 0,
+         "Exactly 1 option from [--first,--second] is required"},
+
+        {1, 1, 2,
+         "Exactly 1 option from [--first,--second] is required but 2 were given"},
+
+        {1, 0, 0,
+         "At least 1 option from [--first,--second] is required"},
+
+        {2, 0, 1,
+         "Requires at least 2 options used but only 1 were given from [--first,--second]"},
+
+        {0, 1, 2,
+         "Requires at most 1 options be given from [--first,--second]"},
+
+        {0, 2, 3,
+         "Requires at most 2 options be used but 3 were given from [--first,--second]"}
+    };
+
+    for(const auto &test : cases) {
+        const auto error = Required::Option(
+            test.min_count,
+            test.max_count,
+            test.used_count,
+            option_list);
+
+        const auto &details = error.get_details();
+
+        CHECK(details.reason == Required::Reason::OptionCount);
+
+        CHECK(details.has_min_count);
+        CHECK(details.min_count == test.min_count);
+
+        CHECK(details.has_max_count);
+        CHECK(details.max_count == test.max_count);
+
+        CHECK(details.has_used_count);
+        CHECK(details.used_count == test.used_count);
+
+        CHECK(details.option_list == option_list);
+        CHECK(std::string(error.what()) == test.message);
+        CHECK(error.get_exit_code() ==
+              static_cast<int>(CLI::ExitCodes::RequiredError));
+    }
+}
+
+TEST_CASE_METHOD(TApp, "Issue984: real RequiredError preserves context", "[issue984]") {
+    using Required = CLI::RequiredError;
+
+    Required::Reason expected_reason = Required::Reason::Unknown;
+    std::string expected_name;
+
+    std::size_t expected_min = 0;
+    std::size_t expected_max = 0;
+    std::size_t expected_used = 0;
+
+    args = {};
+
+    SECTION("Missing required option") {
+        app.add_flag("--input")->required();
+
+        expected_reason = Required::Reason::MissingOption;
+        expected_name = "--input";
+    }
+
+    SECTION("Missing required subcommand") {
+        app.add_subcommand("run")->required();
+
+        expected_reason = Required::Reason::MissingSubcommand;
+        expected_name = "run";
+    }
+
+    SECTION("Missing required option group") {
+        auto *group = app.add_option_group("settings");
+        group->add_flag("--fast");
+        group->required();
+
+        expected_reason = Required::Reason::MissingOptionGroup;
+        expected_name = "[Option Group: settings]";
+    }
+
+    SECTION("Too few subcommands") {
+        app.add_subcommand("first");
+        app.add_subcommand("second");
+        app.require_subcommand(2);
+
+        args = {"first"};
+
+        expected_reason = Required::Reason::SubcommandCount;
+        expected_min = 2;
+        expected_used = 1;
+    }
+
+    SECTION("Too few options") {
+        app.add_flag("--first");
+        app.add_flag("--second");
+        app.require_option(2, 0);
+
+        args = {"--first"};
+
+        expected_reason = Required::Reason::OptionCount;
+        expected_min = 2;
+        expected_used = 1;
+    }
+
+    SECTION("Too many options") {
+        app.add_flag("--first");
+        app.add_flag("--second");
+        app.require_option(0, 1);
+
+        args = {"--first", "--second"};
+
+        expected_reason = Required::Reason::OptionCount;
+        expected_max = 1;
+        expected_used = 2;
+    }
+
+    try {
+        run();
+        FAIL("Expected a RequiredError");
+    } catch(const CLI::RequiredError &error) {
+        const auto &details = error.get_details();
+
+        CHECK(details.reason == expected_reason);
+        CHECK(details.item_name == expected_name);
+
+        if(expected_reason == Required::Reason::SubcommandCount ||
+           expected_reason == Required::Reason::OptionCount) {
+
+            CHECK(details.has_min_count);
+            CHECK(details.min_count == expected_min);
+
+            CHECK(details.has_used_count);
+            CHECK(details.used_count == expected_used);
+
+        } else {
+            CHECK_FALSE(details.has_min_count);
+            CHECK_FALSE(details.has_used_count);
+        }
+
+        if(expected_reason == Required::Reason::OptionCount) {
+            CHECK(details.has_max_count);
+            CHECK(details.max_count == expected_max);
+
+            CHECK(details.option_list.find("--first") != std::string::npos);
+            CHECK(details.option_list.find("--second") != std::string::npos);
+        } else {
+            CHECK_FALSE(details.has_max_count);
+        }
+
+        CHECK(error.get_exit_code() ==
+              static_cast<int>(CLI::ExitCodes::RequiredError));
+    }
+}
+
+TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]") {
+    CLI::App app{"Issue984 required integration test"};
+
+    app.add_flag("--first");
+    app.add_flag("--second");
+    app.require_option(2, 0);
+
+    bool formatter_called = false;
+
+    app.failure_message([&formatter_called](const CLI::App *current_app,
+                                           const CLI::Error &error) {
+        formatter_called = true;
+
+        const auto *required =
+            dynamic_cast<const CLI::RequiredError *>(&error);
+
+        if(required != nullptr) {
+            const auto &details = required->get_details();
+
+            if(details.reason == CLI::RequiredError::Reason::OptionCount &&
+               details.has_min_count && details.has_used_count &&
+               details.used_count < details.min_count) {
+
+                return std::string("Please select at least ") +
+                       std::to_string(details.min_count) +
+                       " options. You selected only " +
+                       std::to_string(details.used_count) + ".\n";
+            }
+        }
+
+        return CLI::FailureMessage::simple(current_app, error);
+    });
+
+    const char *argv[] = {
+        "issue984-required-demo",
+        "--first"
+    };
+
+    try {
+        app.parse(2, argv);
+        FAIL("Expected a CLI::RequiredError exception");
+    } catch(const CLI::RequiredError &error) {
+        std::ostringstream out;
+        std::ostringstream err;
+
+        const int exit_code = app.exit(error, out, err);
+
+        CHECK(formatter_called);
+
+        CHECK(exit_code ==
+              static_cast<int>(CLI::ExitCodes::RequiredError));
+
+        CHECK(out.str().empty());
+
+        CHECK(err.str() ==
+              "Please select at least 2 options. You selected only 1.\n");
+    }
+}
+

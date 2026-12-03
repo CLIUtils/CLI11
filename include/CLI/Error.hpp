@@ -266,38 +266,137 @@ class ValidationError : public ParseError {
     explicit ValidationError(std::string name, std::string msg) : ValidationError(name + ": " + msg) {}
 };
 
-/// Thrown when a required option is missing
+/// Thrown when a requirement for options or subcommands is not met
 class RequiredError : public ParseError {
     CLI11_ERROR_DEF(ParseError, RequiredError)
-    explicit RequiredError(std::string name) : RequiredError(name + " is required", ExitCodes::RequiredError) {}
-    static RequiredError Subcommand(std::size_t min_subcom) {
-        if(min_subcom == 1) {
-            return RequiredError("A subcommand");
-        }
-        return {"Requires at least " + std::to_string(min_subcom) + " subcommands", ExitCodes::RequiredError};
-    }
-    static RequiredError
-    Option(std::size_t min_option, std::size_t max_option, std::size_t used, const std::string &option_list) {
-        if((min_option == 1) && (max_option == 1) && (used == 0))
-            return RequiredError("Exactly 1 option from [" + option_list + "]");
-        if((min_option == 1) && (max_option == 1) && (used > 1)) {
-            return {"Exactly 1 option from [" + option_list + "] is required but " + std::to_string(used) +
-                        " were given",
-                    ExitCodes::RequiredError};
-        }
-        if((min_option == 1) && (used == 0))
-            return RequiredError("At least 1 option from [" + option_list + "]");
-        if(used < min_option) {
-            return {"Requires at least " + std::to_string(min_option) + " options used but only " +
-                        std::to_string(used) + " were given from [" + option_list + "]",
-                    ExitCodes::RequiredError};
-        }
-        if(max_option == 1)
-            return {"Requires at most 1 options be given from [" + option_list + "]", ExitCodes::RequiredError};
 
-        return {"Requires at most " + std::to_string(max_option) + " options be used but " + std::to_string(used) +
-                    " were given from [" + option_list + "]",
-                ExitCodes::RequiredError};
+  public:
+    enum class Reason {
+        Unknown,
+        MissingNamedItem,
+        MissingOption,
+        MissingSubcommand,
+        MissingOptionGroup,
+        SubcommandCount,
+        OptionCount
+    };
+
+    /// Context available when the required error was created.
+    /// A supplied maximum of zero means unlimited.
+    struct Details {
+        Reason reason{Reason::Unknown};
+        std::string item_name{};
+        std::size_t min_count{0};
+        bool has_min_count{false};
+        std::size_t max_count{0};
+        bool has_max_count{false};
+        std::size_t used_count{0};
+        bool has_used_count{false};
+        std::string option_list{};
+    };
+
+  private:
+    Details details_{};
+
+    static std::string option_message(std::size_t min_option,
+                                      std::size_t max_option,
+                                      std::size_t used,
+                                      const std::string &option_list) {
+        if((min_option == 1) && (max_option == 1) && (used == 0))
+            return "Exactly 1 option from [" + option_list + "] is required";
+
+        if((min_option == 1) && (max_option == 1) && (used > 1))
+            return "Exactly 1 option from [" + option_list +
+                   "] is required but " + std::to_string(used) +
+                   " were given";
+
+        if((min_option == 1) && (used == 0))
+            return "At least 1 option from [" + option_list +
+                   "] is required";
+
+        if(used < min_option)
+            return "Requires at least " + std::to_string(min_option) +
+                   " options used but only " + std::to_string(used) +
+                   " were given from [" + option_list + "]";
+
+        if(max_option == 1)
+            return "Requires at most 1 options be given from [" +
+                   option_list + "]";
+
+        return "Requires at most " + std::to_string(max_option) +
+               " options be used but " + std::to_string(used) +
+               " were given from [" + option_list + "]";
+    }
+
+  public:
+    /// Read requirement context without parsing what().
+    CLI11_NODISCARD const Details &get_details() const {
+        return details_;
+    }
+
+    explicit RequiredError(std::string name)
+        : RequiredError(name + " is required", ExitCodes::RequiredError) {
+        details_.reason = Reason::MissingNamedItem;
+        details_.item_name = std::move(name);
+    }
+
+    static RequiredError MissingOption(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingOption;
+        return error;
+    }
+
+    static RequiredError MissingSubcommand(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingSubcommand;
+        return error;
+    }
+
+    static RequiredError MissingOptionGroup(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingOptionGroup;
+        return error;
+    }
+
+    static RequiredError Subcommand(std::size_t min_subcom) {
+        RequiredError error(
+            min_subcom == 1
+                ? "A subcommand is required"
+                : "Requires at least " + std::to_string(min_subcom) +
+                      " subcommands",
+            ExitCodes::RequiredError);
+
+        error.details_.reason = Reason::SubcommandCount;
+        error.details_.min_count = min_subcom;
+        error.details_.has_min_count = true;
+        return error;
+    }
+
+    static RequiredError Subcommand(std::size_t min_subcom,
+                                    std::size_t used) {
+        RequiredError error = Subcommand(min_subcom);
+        error.details_.used_count = used;
+        error.details_.has_used_count = true;
+        return error;
+    }
+
+    static RequiredError Option(std::size_t min_option,
+                                std::size_t max_option,
+                                std::size_t used,
+                                const std::string &option_list) {
+        RequiredError error(
+            option_message(min_option, max_option, used, option_list),
+            ExitCodes::RequiredError);
+
+        error.details_.reason = Reason::OptionCount;
+        error.details_.min_count = min_option;
+        error.details_.has_min_count = true;
+        error.details_.max_count = max_option;
+        error.details_.has_max_count = true;
+        error.details_.used_count = used;
+        error.details_.has_used_count = true;
+        error.details_.option_list = option_list;
+        return error;
     }
 };
 
