@@ -769,31 +769,22 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
     bool formatter_called = false;
     const CLI::ArgumentMismatch *caught_error = nullptr;
 
-    app.failure_message(
-        [&formatter_called, &caught_error](
-            const CLI::App *current_app,
-            const CLI::Error &error) {
+    app.failure_message([&formatter_called, &caught_error](const CLI::App *current_app, const CLI::Error &error) {
+        formatter_called = true;
 
-            formatter_called = true;
+        const auto *mismatch = (caught_error == &error) ? caught_error : nullptr;
 
-            const auto *mismatch =
-                (caught_error == &error) ? caught_error : nullptr;
+        if(mismatch != nullptr) {
+            const auto &details = mismatch->get_details();
 
-            if(mismatch != nullptr) {
-                const auto &details = mismatch->get_details();
-
-                if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast &&
-                   details.has_count && details.has_received) {
-                    return std::string("Please provide at least ") +
-                           std::to_string(details.count) +
-                           " numbers for " + details.option_name +
-                           ". You provided only " +
-                           std::to_string(details.received) + ".\n";
-                }
+            if(details.reason == CLI::ArgumentMismatch::Reason::AtLeast && details.has_count && details.has_received) {
+                return std::string("Please provide at least ") + std::to_string(details.count) + " numbers for " +
+                       details.option_name + ". You provided only " + std::to_string(details.received) + ".\n";
             }
+        }
 
-            return CLI::FailureMessage::simple(current_app, error);
-        });
+        return CLI::FailureMessage::simple(current_app, error);
+    });
 
     const char *argv[] = {"issue984-demo", "--numbers", "10"};
 
@@ -813,8 +804,7 @@ TEST_CASE("Issue984: failure_message uses structured data", "[issue984]") {
         CHECK(formatter_called);
         CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
         CHECK(out.str().empty());
-        CHECK(err.str() ==
-              "Please provide at least 3 numbers for --numbers. You provided only 1.\n");
+        CHECK(err.str() == "Please provide at least 3 numbers for --numbers. You provided only 1.\n");
     }
 }
 
@@ -936,7 +926,6 @@ TEST_CASE("Issue984: failure_message customizes real ConversionError", "[issue98
     }
 }
 
-
 // Tests for ExtrasError
 TEST_CASE("Issue984: ExtrasError preserves unexpected arguments", "[issue984]") {
     using Extras = CLI::ExtrasError;
@@ -1019,9 +1008,9 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
     bool formatter_called = false;
     const CLI::ExtrasError *caught_error = nullptr;
     app.failure_message([&formatter_called, &caught_error](const CLI::App *current_app, const CLI::Error &error) {
-    formatter_called = true;
-    const auto *extras = (caught_error == &error) ? caught_error : nullptr;
-        
+        formatter_called = true;
+        const auto *extras = (caught_error == &error) ? caught_error : nullptr;
+
         if(extras != nullptr) {
             const auto &details = extras->get_details();
 
@@ -1067,7 +1056,6 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
         CHECK(err.str() == "Unexpected arguments for issue984-extras-demo: [--unknown] [extra].\n");
     }
 }
-
 
 // Tests for RequiredError
 TEST_CASE("Issue984: RequiredError preserves named requirements", "[issue984]") {
@@ -1149,8 +1137,7 @@ TEST_CASE("Issue984: RequiredError preserves option count requirements", "[issue
 
         {0, 1, 2, "Requires at most 1 options be given from [--first,--second]"},
 
-        {0, 2, 3, "Requires at most 2 options be used but 3 were given from [--first,--second]"}
-    };
+        {0, 2, 3, "Requires at most 2 options be used but 3 were given from [--first,--second]"}};
 
     for(const auto &test : cases) {
         const auto error = Required::Option(test.min_count, test.max_count, test.used_count, option_list);
