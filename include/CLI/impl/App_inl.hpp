@@ -2850,7 +2850,7 @@ CLI11_INLINE std::string suggest(const App *app, const Error &e) {
         return message;
     }
 
-    size_t currentScore = (std::numeric_limits<int>::max)();
+    size_t currentScore = (std::numeric_limits<size_t>::max)();
     std::vector<size_t> buffer{};
     std::string suggestion{};
     for(auto &subcommand : app->get_subcommands(nullptr)) {
