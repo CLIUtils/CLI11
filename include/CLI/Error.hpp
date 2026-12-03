@@ -298,44 +298,34 @@ class RequiredError : public ParseError {
   private:
     Details details_{};
 
-    static std::string option_message(std::size_t min_option,
-                                      std::size_t max_option,
-                                      std::size_t used,
-                                      const std::string &option_list) {
+    static std::string
+    option_message(std::size_t min_option, std::size_t max_option, std::size_t used, const std::string &option_list) {
         if((min_option == 1) && (max_option == 1) && (used == 0))
             return "Exactly 1 option from [" + option_list + "] is required";
 
         if((min_option == 1) && (max_option == 1) && (used > 1))
-            return "Exactly 1 option from [" + option_list +
-                   "] is required but " + std::to_string(used) +
+            return "Exactly 1 option from [" + option_list + "] is required but " + std::to_string(used) +
                    " were given";
 
         if((min_option == 1) && (used == 0))
-            return "At least 1 option from [" + option_list +
-                   "] is required";
+            return "At least 1 option from [" + option_list + "] is required";
 
         if(used < min_option)
-            return "Requires at least " + std::to_string(min_option) +
-                   " options used but only " + std::to_string(used) +
-                   " were given from [" + option_list + "]";
+            return "Requires at least " + std::to_string(min_option) + " options used but only " +
+                   std::to_string(used) + " were given from [" + option_list + "]";
 
         if(max_option == 1)
-            return "Requires at most 1 options be given from [" +
-                   option_list + "]";
+            return "Requires at most 1 options be given from [" + option_list + "]";
 
-        return "Requires at most " + std::to_string(max_option) +
-               " options be used but " + std::to_string(used) +
+        return "Requires at most " + std::to_string(max_option) + " options be used but " + std::to_string(used) +
                " were given from [" + option_list + "]";
     }
 
   public:
     /// Read requirement context without parsing what().
-    CLI11_NODISCARD const Details &get_details() const {
-        return details_;
-    }
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
 
-    explicit RequiredError(std::string name)
-        : RequiredError(name + " is required", ExitCodes::RequiredError) {
+    explicit RequiredError(std::string name) : RequiredError(name + " is required", ExitCodes::RequiredError) {
         details_.reason = Reason::MissingNamedItem;
         details_.item_name = std::move(name);
     }
@@ -359,12 +349,9 @@ class RequiredError : public ParseError {
     }
 
     static RequiredError Subcommand(std::size_t min_subcom) {
-        RequiredError error(
-            min_subcom == 1
-                ? "A subcommand is required"
-                : "Requires at least " + std::to_string(min_subcom) +
-                      " subcommands",
-            ExitCodes::RequiredError);
+        RequiredError error(min_subcom == 1 ? "A subcommand is required"
+                                            : "Requires at least " + std::to_string(min_subcom) + " subcommands",
+                            ExitCodes::RequiredError);
 
         error.details_.reason = Reason::SubcommandCount;
         error.details_.min_count = min_subcom;
@@ -372,21 +359,16 @@ class RequiredError : public ParseError {
         return error;
     }
 
-    static RequiredError Subcommand(std::size_t min_subcom,
-                                    std::size_t used) {
+    static RequiredError Subcommand(std::size_t min_subcom, std::size_t used) {
         RequiredError error = Subcommand(min_subcom);
         error.details_.used_count = used;
         error.details_.has_used_count = true;
         return error;
     }
 
-    static RequiredError Option(std::size_t min_option,
-                                std::size_t max_option,
-                                std::size_t used,
-                                const std::string &option_list) {
-        RequiredError error(
-            option_message(min_option, max_option, used, option_list),
-            ExitCodes::RequiredError);
+    static RequiredError
+    Option(std::size_t min_option, std::size_t max_option, std::size_t used, const std::string &option_list) {
+        RequiredError error(option_message(min_option, max_option, used, option_list), ExitCodes::RequiredError);
 
         error.details_.reason = Reason::OptionCount;
         error.details_.min_count = min_option;
@@ -525,14 +507,11 @@ class ExtrasError : public ParseError {
 
   public:
     /// Read the unexpected arguments without parsing what().
-    CLI11_NODISCARD const Details &get_details() const {
-        return details_;
-    }
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
 
     explicit ExtrasError(std::vector<std::string> args)
-        : ExtrasError((args.size() > 1
-                           ? "The following arguments were not expected: "
-                           : "The following argument was not expected: ") +
+        : ExtrasError((args.size() > 1 ? "The following arguments were not expected: "
+                                       : "The following argument was not expected: ") +
                           detail::join(args, " "),
                       ExitCodes::ExtrasError) {
         details_.unexpected_args = std::move(args);
@@ -541,9 +520,8 @@ class ExtrasError : public ParseError {
 
     ExtrasError(const std::string &name, std::vector<std::string> args)
         : ExtrasError((name.empty() ? std::string{} : name + ": ") +
-                          (args.size() > 1
-                               ? "The following arguments were not expected: "
-                               : "The following argument was not expected: ") +
+                          (args.size() > 1 ? "The following arguments were not expected: "
+                                           : "The following argument was not expected: ") +
                           detail::join(args, " "),
                       ExitCodes::ExtrasError) {
         details_.app_name = name;

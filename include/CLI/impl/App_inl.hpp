@@ -1582,10 +1582,10 @@ CLI11_INLINE void App::_process_requirements() {
     }
     // check for the required number of subcommands
     if(require_subcommand_min_ > 0) {
-    auto selected_subcommands = get_subcommands();
-    if(require_subcommand_min_ > selected_subcommands.size())
-        throw RequiredError::Subcommand(require_subcommand_min_, selected_subcommands.size());
-}
+        auto selected_subcommands = get_subcommands();
+        if(require_subcommand_min_ > selected_subcommands.size())
+            throw RequiredError::Subcommand(require_subcommand_min_, selected_subcommands.size());
+    }
 
     // Max error cannot occur, the extra subcommand will parse as an ExtrasError or a remaining item.
 
@@ -1640,9 +1640,9 @@ CLI11_INLINE void App::_process_requirements() {
             if(sub->get_name().empty()) {
                 throw RequiredError::MissingOptionGroup(sub->get_display_name());
             }
-            
-        throw RequiredError::MissingSubcommand(sub->get_display_name());
-    }
+
+            throw RequiredError::MissingSubcommand(sub->get_display_name());
+        }
     }
 }
 

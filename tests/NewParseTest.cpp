@@ -923,11 +923,9 @@ TEST_CASE("Issue984: ExtrasError preserves unexpected arguments", "[issue984]") 
     CHECK(details.has_unexpected_args);
     CHECK(details.unexpected_args == inputs);
 
-    CHECK(std::string(named.what()) ==
-          "myapp: The following arguments were not expected: --unknown two words");
+    CHECK(std::string(named.what()) == "myapp: The following arguments were not expected: --unknown two words");
 
-    CHECK(named.get_exit_code() ==
-          static_cast<int>(CLI::ExitCodes::ExtrasError));
+    CHECK(named.get_exit_code() == static_cast<int>(CLI::ExitCodes::ExtrasError));
 
     CHECK(named.get_name() == "ExtrasError");
 
@@ -940,8 +938,7 @@ TEST_CASE("Issue984: ExtrasError preserves unexpected arguments", "[issue984]") 
     REQUIRE(unnamed.get_details().unexpected_args.size() == 1);
     CHECK(unnamed.get_details().unexpected_args[0] == "--unknown");
 
-    CHECK(std::string(unnamed.what()) ==
-          "The following argument was not expected: --unknown");
+    CHECK(std::string(unnamed.what()) == "The following argument was not expected: --unknown");
 
     // Empty information was supplied.
     const Extras empty("", std::vector<std::string>{});
@@ -965,20 +962,14 @@ TEST_CASE("Issue984: real ExtrasError preserves parser context", "[issue984]") {
 
     std::vector<std::string> expected{"--unknown", "extra"};
 
-    SECTION("Default extras mode") {
-        app.allow_extras(CLI::ExtrasMode::Error);
-    }
+    SECTION("Default extras mode") { app.allow_extras(CLI::ExtrasMode::Error); }
 
     SECTION("Immediate extras mode") {
         app.allow_extras(CLI::ExtrasMode::ErrorImmediately);
         expected.resize(1);
     }
 
-    const char *argv[] = {
-        "issue984-extras-demo",
-        "--unknown",
-        "extra"
-    };
+    const char *argv[] = {"issue984-extras-demo", "--unknown", "extra"};
 
     try {
         app.parse(3, argv);
@@ -991,8 +982,7 @@ TEST_CASE("Issue984: real ExtrasError preserves parser context", "[issue984]") {
         CHECK(details.has_unexpected_args);
         CHECK(details.unexpected_args == expected);
 
-        CHECK(error.get_exit_code() ==
-              static_cast<int>(CLI::ExitCodes::ExtrasError));
+        CHECK(error.get_exit_code() == static_cast<int>(CLI::ExitCodes::ExtrasError));
     }
 }
 
@@ -1001,8 +991,7 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
 
     bool formatter_called = false;
 
-    app.failure_message([&formatter_called](const CLI::App *current_app,
-                                           const CLI::Error &error) {
+    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
         formatter_called = true;
 
         const auto *extras = dynamic_cast<const CLI::ExtrasError *>(&error);
@@ -1030,11 +1019,7 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    const char *argv[] = {
-        "issue984-extras-demo",
-        "--unknown",
-        "extra"
-    };
+    const char *argv[] = {"issue984-extras-demo", "--unknown", "extra"};
 
     try {
         app.parse(3, argv);
@@ -1047,16 +1032,13 @@ TEST_CASE("Issue984: failure_message customizes real ExtrasError", "[issue984]")
 
         CHECK(formatter_called);
 
-        CHECK(exit_code ==
-              static_cast<int>(CLI::ExitCodes::ExtrasError));
+        CHECK(exit_code == static_cast<int>(CLI::ExitCodes::ExtrasError));
 
         CHECK(out.str().empty());
 
-        CHECK(err.str() ==
-              "Unexpected arguments for issue984-extras-demo: [--unknown] [extra].\n");
+        CHECK(err.str() == "Unexpected arguments for issue984-extras-demo: [--unknown] [extra].\n");
     }
 }
-
 
 TEST_CASE("Issue984: RequiredError preserves named requirements", "[issue984]") {
     using Required = CLI::RequiredError;
@@ -1071,8 +1053,7 @@ TEST_CASE("Issue984: RequiredError preserves named requirements", "[issue984]") 
     CHECK_FALSE(details.has_used_count);
 
     CHECK(std::string(named.what()) == "--input is required");
-    CHECK(named.get_exit_code() ==
-          static_cast<int>(CLI::ExitCodes::RequiredError));
+    CHECK(named.get_exit_code() == static_cast<int>(CLI::ExitCodes::RequiredError));
 
     // Legacy message-only constructor.
     const Required legacy("Original message", CLI::ExitCodes::RequiredError);
@@ -1106,8 +1087,7 @@ TEST_CASE("Issue984: RequiredError preserves subcommand counts", "[issue984]") {
     CHECK(multiple_details.min_count == 3);
     CHECK(multiple_details.has_used_count);
     CHECK(multiple_details.used_count == 1);
-    CHECK(std::string(multiple.what()) ==
-          "Requires at least 3 subcommands");
+    CHECK(std::string(multiple.what()) == "Requires at least 3 subcommands");
 
     // Zero is a known number of selected subcommands.
     const auto zero = Required::Subcommand(1, 0);
@@ -1129,31 +1109,20 @@ TEST_CASE("Issue984: RequiredError preserves option count requirements", "[issue
     };
 
     const TestData cases[] = {
-        {1, 1, 0,
-         "Exactly 1 option from [--first,--second] is required"},
+        {1, 1, 0, "Exactly 1 option from [--first,--second] is required"},
 
-        {1, 1, 2,
-         "Exactly 1 option from [--first,--second] is required but 2 were given"},
+        {1, 1, 2, "Exactly 1 option from [--first,--second] is required but 2 were given"},
 
-        {1, 0, 0,
-         "At least 1 option from [--first,--second] is required"},
+        {1, 0, 0, "At least 1 option from [--first,--second] is required"},
 
-        {2, 0, 1,
-         "Requires at least 2 options used but only 1 were given from [--first,--second]"},
+        {2, 0, 1, "Requires at least 2 options used but only 1 were given from [--first,--second]"},
 
-        {0, 1, 2,
-         "Requires at most 1 options be given from [--first,--second]"},
+        {0, 1, 2, "Requires at most 1 options be given from [--first,--second]"},
 
-        {0, 2, 3,
-         "Requires at most 2 options be used but 3 were given from [--first,--second]"}
-    };
+        {0, 2, 3, "Requires at most 2 options be used but 3 were given from [--first,--second]"}};
 
     for(const auto &test : cases) {
-        const auto error = Required::Option(
-            test.min_count,
-            test.max_count,
-            test.used_count,
-            option_list);
+        const auto error = Required::Option(test.min_count, test.max_count, test.used_count, option_list);
 
         const auto &details = error.get_details();
 
@@ -1170,8 +1139,7 @@ TEST_CASE("Issue984: RequiredError preserves option count requirements", "[issue
 
         CHECK(details.option_list == option_list);
         CHECK(std::string(error.what()) == test.message);
-        CHECK(error.get_exit_code() ==
-              static_cast<int>(CLI::ExitCodes::RequiredError));
+        CHECK(error.get_exit_code() == static_cast<int>(CLI::ExitCodes::RequiredError));
     }
 }
 
@@ -1255,8 +1223,7 @@ TEST_CASE_METHOD(TApp, "Issue984: real RequiredError preserves context", "[issue
         CHECK(details.reason == expected_reason);
         CHECK(details.item_name == expected_name);
 
-        if(expected_reason == Required::Reason::SubcommandCount ||
-           expected_reason == Required::Reason::OptionCount) {
+        if(expected_reason == Required::Reason::SubcommandCount || expected_reason == Required::Reason::OptionCount) {
 
             CHECK(details.has_min_count);
             CHECK(details.min_count == expected_min);
@@ -1279,8 +1246,7 @@ TEST_CASE_METHOD(TApp, "Issue984: real RequiredError preserves context", "[issue
             CHECK_FALSE(details.has_max_count);
         }
 
-        CHECK(error.get_exit_code() ==
-              static_cast<int>(CLI::ExitCodes::RequiredError));
+        CHECK(error.get_exit_code() == static_cast<int>(CLI::ExitCodes::RequiredError));
     }
 }
 
@@ -1293,34 +1259,26 @@ TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]
 
     bool formatter_called = false;
 
-    app.failure_message([&formatter_called](const CLI::App *current_app,
-                                           const CLI::Error &error) {
+    app.failure_message([&formatter_called](const CLI::App *current_app, const CLI::Error &error) {
         formatter_called = true;
 
-        const auto *required =
-            dynamic_cast<const CLI::RequiredError *>(&error);
+        const auto *required = dynamic_cast<const CLI::RequiredError *>(&error);
 
         if(required != nullptr) {
             const auto &details = required->get_details();
 
-            if(details.reason == CLI::RequiredError::Reason::OptionCount &&
-               details.has_min_count && details.has_used_count &&
-               details.used_count < details.min_count) {
+            if(details.reason == CLI::RequiredError::Reason::OptionCount && details.has_min_count &&
+               details.has_used_count && details.used_count < details.min_count) {
 
-                return std::string("Please select at least ") +
-                       std::to_string(details.min_count) +
-                       " options. You selected only " +
-                       std::to_string(details.used_count) + ".\n";
+                return std::string("Please select at least ") + std::to_string(details.min_count) +
+                       " options. You selected only " + std::to_string(details.used_count) + ".\n";
             }
         }
 
         return CLI::FailureMessage::simple(current_app, error);
     });
 
-    const char *argv[] = {
-        "issue984-required-demo",
-        "--first"
-    };
+    const char *argv[] = {"issue984-required-demo", "--first"};
 
     try {
         app.parse(2, argv);
@@ -1333,13 +1291,10 @@ TEST_CASE("Issue984: failure_message customizes real RequiredError", "[issue984]
 
         CHECK(formatter_called);
 
-        CHECK(exit_code ==
-              static_cast<int>(CLI::ExitCodes::RequiredError));
+        CHECK(exit_code == static_cast<int>(CLI::ExitCodes::RequiredError));
 
         CHECK(out.str().empty());
 
-        CHECK(err.str() ==
-              "Please select at least 2 options. You selected only 1.\n");
+        CHECK(err.str() == "Please select at least 2 options. You selected only 1.\n");
     }
 }
-
