@@ -12,10 +12,11 @@
 
 #include "catch.hpp"
 #include <fstream>
+#include <initializer_list>
 #include <memory>
-#include <regex>
 #include <sstream>
 #include <string>
+#include <utility>
 
 class SimpleFormatter : public CLI::FormatterBase {
   public:
@@ -359,6 +360,15 @@ TEST_CASE("Formatter: LongOptionAlignment", "[formatter]") {
     CHECK_THAT(help, Contains("\n      --opt INT               Something"));
 }
 
+namespace {
+std::string strip_help_colors(std::string text) {
+    for(const char *code : {"\033[0m", "\033[1;31m", "\033[1;32m", "\033[1;33m", "\033[1;36m", "\033[2m"}) {
+        text = CLI::detail::find_and_replace(std::move(text), code, "");
+    }
+    return text;
+}
+}  // namespace
+
 TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
     CLI::App app{"My prog"};
     auto formatter = app.get_formatter();
@@ -375,7 +385,6 @@ TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
     sub->alias("r")->required();
     sub->add_flag("--inside", "Flag in the subcommand");
 
-    const std::regex ansi_color("\033\\[[0-9;]*m");
     CHECK_FALSE(formatter->is_color_enabled());
     for(std::size_t width : {0U, 12U, 30U, 64U}) {
         INFO("Column width: " << width);
@@ -395,8 +404,8 @@ TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
         CHECK_THAT(colored, Contains("\033[2m12\033[0m"));
         CHECK_THAT(colored, Contains("\033[1;31mMANDATORY\033[0m"));
         CHECK_THAT(colored_all, Contains("\033[1;36m--inside\033[0m"));
-        CHECK(std::regex_replace(colored, ansi_color, "") == plain);
-        CHECK(std::regex_replace(colored_all, ansi_color, "") == plain_all);
+        CHECK(strip_help_colors(colored) == plain);
+        CHECK(strip_help_colors(colored_all) == plain_all);
 
         formatter->enable_color(false);
         CHECK(app.help() == plain);
@@ -419,8 +428,7 @@ TEST_CASE("Formatter: Color preserves other escape sequences", "[formatter]") {
 
     const auto plain = app.help();
     app.get_formatter()->enable_color();
-    const std::regex ansi_color("\033\\[[0-9;]*m");
-    CHECK(std::regex_replace(app.help(), ansi_color, "") == plain);
+    CHECK(strip_help_colors(app.help()) == plain);
 }
 
 TEST_CASE("Formatter: HiddenPositionalUsage", "[formatter]") {
