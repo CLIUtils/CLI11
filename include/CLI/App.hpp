@@ -65,7 +65,7 @@ CLI11_INLINE std::string simple(const App *app, const Error &e);
 /// Printout the full help string on error (if this fn is set, the old default for CLI11)
 CLI11_INLINE std::string help(const App *app, const Error &e);
 
-// New function added for issue #1149:
+/// Suggest the command with the nearest levenshtein distance
 CLI11_INLINE std::string suggest(const App *app, const Error &e);
 }  // namespace FailureMessage
 
