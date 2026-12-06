@@ -412,6 +412,17 @@ TEST_CASE("Formatter: Colored help from App::exit", "[formatter]") {
     CHECK_THAT(out.str(), Contains("\033[1;36m--help\033[0m"));
 }
 
+TEST_CASE("Formatter: Color preserves other escape sequences", "[formatter]") {
+    CLI::App app{"My prog"};
+    const auto *escape = GENERATE("\033[2K", "\033[42");
+    app.add_flag("--custom", "An option with custom text")->option_text(escape);
+
+    const auto plain = app.help();
+    app.get_formatter()->enable_color();
+    const std::regex ansi_color("\033\\[[0-9;]*m");
+    CHECK(std::regex_replace(app.help(), ansi_color, "") == plain);
+}
+
 TEST_CASE("Formatter: HiddenPositionalUsage", "[formatter]") {
     // a positional in an empty (hidden) group must not render as an empty "[]" in the usage line
     CLI::App app{"My prog"};

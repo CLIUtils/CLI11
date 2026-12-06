@@ -413,21 +413,22 @@ CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_posit
         int shortNamesOverSize = 0;
 
         // Print short names
-        std::size_t short_width = 0;
+        std::size_t short_text_width = 0;
         if(!shortNames.empty()) {
             shortNames = "  " + detail::colorize_help(std::move(shortNames), "\033[1;32m", color_enabled_);
             if(longNames.empty() && !opts.empty())
                 shortNames += opts;  // Add opts if only short names and no long names
             if(!longNames.empty())
                 shortNames += ",";
-            short_width = detail::help_text_width(shortNames, color_enabled_);
-            if(static_cast<int>(short_width) >= shortNamesColumnWidth) {
+            short_text_width = detail::help_text_width(shortNames, color_enabled_);
+            if(static_cast<int>(short_text_width) >= shortNamesColumnWidth) {
                 shortNames += " ";
-                ++short_width;
-                shortNamesOverSize = static_cast<int>(short_width) - shortNamesColumnWidth;
+                ++short_text_width;
+                shortNamesOverSize = static_cast<int>(short_text_width) - shortNamesColumnWidth;
             }
         }
-        const auto short_column_width = detail::write_help_column(out, shortNames, shortNamesColumnWidth, short_width);
+        const auto short_column_width =
+            detail::write_help_column(out, shortNames, shortNamesColumnWidth, short_text_width);
 
         // Adjust long name column width in case of short names column reaching into long names column
         shortNamesOverSize =
@@ -435,19 +436,19 @@ CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_posit
         const auto adjustedLongNamesColumnWidth = longNamesColumnWidth - shortNamesOverSize;
 
         // Print long names
-        std::size_t long_width = 0;
+        std::size_t long_text_width = 0;
         if(!longNames.empty()) {
             longNames = detail::colorize_help(std::move(longNames), "\033[1;36m", color_enabled_);
             if(!opts.empty())
                 longNames += opts;
-            long_width = detail::help_text_width(longNames, color_enabled_);
-            if(static_cast<int>(long_width) >= adjustedLongNamesColumnWidth) {
+            long_text_width = detail::help_text_width(longNames, color_enabled_);
+            if(static_cast<int>(long_text_width) >= adjustedLongNamesColumnWidth) {
                 longNames += " ";
-                ++long_width;
+                ++long_text_width;
             }
         }
         const auto long_column_width =
-            detail::write_help_column(out, longNames, adjustedLongNamesColumnWidth, long_width);
+            detail::write_help_column(out, longNames, adjustedLongNamesColumnWidth, long_text_width);
 
         if(!desc.empty()) {
             bool skipFirstLinePrefix = true;
