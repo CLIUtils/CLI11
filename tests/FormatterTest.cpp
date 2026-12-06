@@ -13,6 +13,8 @@
 #include "catch.hpp"
 #include <fstream>
 #include <memory>
+#include <regex>
+#include <sstream>
 #include <string>
 
 class SimpleFormatter : public CLI::FormatterBase {
@@ -355,6 +357,59 @@ TEST_CASE("Formatter: LongOptionAlignment", "[formatter]") {
 
     CHECK_THAT(help, Contains("\n  -h, --help                  Print"));
     CHECK_THAT(help, Contains("\n      --opt INT               Something"));
+}
+
+TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
+    CLI::App app{"My prog"};
+    auto formatter = app.get_formatter();
+    formatter->label("POSITIONALS", "Arguments");
+    formatter->label("REQUIRED", "MANDATORY");
+    formatter->right_column_width(30);
+
+    int value{0};
+    app.add_option("input", value, "Positional argument description")->required();
+    app.add_option("-x", value, "Short-only option description")->default_str("12");
+    app.add_flag("-a,-b,-c,--all", "A long description that wraps onto a second line");
+    app.add_flag("--long-only", "Long-only option description");
+    auto *sub = app.add_subcommand("run", "Run the command");
+    sub->alias("r")->required();
+    sub->add_flag("--inside", "Flag in the subcommand");
+
+    const std::regex ansi_color("\033\\[[0-9;]*m");
+    CHECK_FALSE(formatter->is_color_enabled());
+    for(std::size_t width : {0U, 12U, 30U, 64U}) {
+        CAPTURE(width);
+        formatter->column_width(width);
+        const auto plain = app.help();
+        const auto plain_all = app.help("", CLI::AppFormatMode::All);
+        CHECK(plain.find('\033') == std::string::npos);
+
+        formatter->enable_color();
+        CHECK(formatter->is_color_enabled());
+        const auto colored = app.help();
+        const auto colored_all = app.help("", CLI::AppFormatMode::All);
+        CHECK_THAT(colored, Contains("\033[1;33mArguments\033[0m:"));
+        CHECK_THAT(colored, Contains("\033[1;36minput\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;32m-a, -b, -c\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;36m--all\033[0m"));
+        CHECK_THAT(colored, Contains("\033[2m12\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;31mMANDATORY\033[0m"));
+        CHECK_THAT(colored_all, Contains("\033[1;36m--inside\033[0m"));
+        CHECK(std::regex_replace(colored, ansi_color, "") == plain);
+        CHECK(std::regex_replace(colored_all, ansi_color, "") == plain_all);
+
+        formatter->enable_color(false);
+        CHECK(app.help() == plain);
+    }
+}
+
+TEST_CASE("Formatter: Colored help from App::exit", "[formatter]") {
+    CLI::App app{"My prog"};
+    app.get_formatter()->enable_color();
+    CHECK_THROWS_AS(app.parse("--help"), CLI::CallForHelp);
+    std::ostringstream out;
+    CHECK(app.exit(CLI::CallForHelp{}, out) == 0);
+    CHECK_THAT(out.str(), Contains("\033[1;36m--help\033[0m"));
 }
 
 TEST_CASE("Formatter: HiddenPositionalUsage", "[formatter]") {
