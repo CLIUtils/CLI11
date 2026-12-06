@@ -378,7 +378,7 @@ TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
     const std::regex ansi_color("\033\\[[0-9;]*m");
     CHECK_FALSE(formatter->is_color_enabled());
     for(std::size_t width : {0U, 12U, 30U, 64U}) {
-        CAPTURE(width);
+        INFO("Column width: " << width);
         formatter->column_width(width);
         const auto plain = app.help();
         const auto plain_all = app.help("", CLI::AppFormatMode::All);
