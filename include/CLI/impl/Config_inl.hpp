@@ -302,8 +302,8 @@ CLI11_INLINE std::string strip_value_comment(const std::string &value, char comm
         if(bracket != std::string::npos && (loc == 0 || is_boundary(value[loc - 1]))) {
             auto end = close_sequence(value, loc, matchBracketChars()[bracket]);
             // a leading quote or bracket always protects its contents, later ones must close an element
-            if(loc == 0 || (end < value.size() && (end + 1 == value.size() || is_boundary(value[end + 1]) ||
-                                                   value[end + 1] == comment))) {
+            if(loc == 0 || (end < value.size() &&
+                            (end + 1 == value.size() || is_boundary(value[end + 1]) || value[end + 1] == comment))) {
                 loc = end;
             }
         }
