@@ -42,6 +42,37 @@ CLI11_INLINE IPV4Validator::IPV4Validator() : Validator("IPV4") {
         auto result = CLI::detail::split(ip_addr, '.');
         int num = 0;
         for(const auto &var : result) {
+            // lexical_cast also accepts "true" (as 1) and strips group
+            // separators (',' and '_'), so check the octet is numeric first.
+            // The supported forms are kept: optional '+' and surrounding
+            // whitespace, decimal, and 0x/0b/0o prefixed values.
+            auto octet = trim_copy(var);
+            if(!octet.empty() && octet.front() == '+') {
+                octet.erase(octet.begin());
+            }
+            std::size_t digits_begin = 0;
+            char max_digit = '9';
+            bool hex = false;
+            if(octet.size() > 2 && octet[0] == '0') {
+                if(octet[1] == 'x' || octet[1] == 'X') {
+                    digits_begin = 2;
+                    hex = true;
+                } else if(octet[1] == 'b' || octet[1] == 'B') {
+                    digits_begin = 2;
+                    max_digit = '1';
+                } else if(octet[1] == 'o' || octet[1] == 'O') {
+                    digits_begin = 2;
+                    max_digit = '7';
+                }
+            }
+            bool numeric = digits_begin < octet.size();
+            for(std::size_t i = digits_begin; numeric && i < octet.size(); ++i) {
+                const char c = octet[i];
+                numeric = (c >= '0' && c <= max_digit) || (hex && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')));
+            }
+            if(!numeric) {
+                return std::string("Failed parsing number (") + var + ')';
+            }
             using CLI::detail::lexical_cast;
             bool retval = lexical_cast(var, num);
             if(!retval) {
