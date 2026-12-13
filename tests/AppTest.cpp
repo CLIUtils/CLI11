@@ -274,6 +274,22 @@ TEST_CASE_METHOD(TApp, "FlagNegationShortcutNotationInvalid", "[app]") {
     CHECK_THROWS_AS(run(), CLI::ConversionError);
 }
 
+TEST_CASE_METHOD(TApp, "FlagNegationUnsigned", "[app]") {
+    unsigned int ref{5};
+    app.add_flag("-c,--count,!--ncount", ref);
+    args = {"--ncount"};
+    run();
+    CHECK(ref == 0U);
+
+    args = {"-c", "--ncount", "--ncount"};
+    run();
+    CHECK(ref == 0U);
+
+    args = {"-c", "-c", "--ncount"};
+    run();
+    CHECK(ref == 1U);
+}
+
 TEST_CASE_METHOD(TApp, "OneString", "[app]") {
     std::string str;
     app.add_option("-s,--string", str);

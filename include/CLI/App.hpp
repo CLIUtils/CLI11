@@ -106,6 +106,27 @@ Option *default_flag_modifiers(Option *opt) {
     return opt->multi_option_policy(MultiOptionPolicy::Sum)->default_str("0")->force_callback();
 }
 
+/// convert the flag result into the bound variable
+template <typename T,
+          enable_if_t<!std::is_integral<T>::value || !std::is_unsigned<T>::value || (sizeof(T) <= 1U),
+                      detail::enabler> = detail::dummy>
+bool flag_result_cast(const std::string &input, T &output) {
+    return lexical_cast(input, output);
+}
+
+/// an unsigned count cannot go below zero, so a negative sum from negated flags gives 0
+template <typename T,
+          enable_if_t<std::is_integral<T>::value && std::is_unsigned<T>::value && (sizeof(T) > 1U), detail::enabler> =
+              detail::dummy>
+bool flag_result_cast(const std::string &input, T &output) {
+    std::int64_t count{0};
+    if(integral_conversion(input, count) && count < 0) {
+        output = 0;
+        return true;
+    }
+    return lexical_cast(input, output);
+}
+
 }  // namespace detail
 
 class Option_group;
@@ -682,8 +703,7 @@ class App {
                      std::string flag_description = "") {
 
         CLI::callback_t fun = [&flag_result](const CLI::results_t &res) {
-            using CLI::detail::lexical_cast;
-            return lexical_cast(res[0], flag_result);
+            return detail::flag_result_cast(res[0], flag_result);
         };
         auto *opt = _add_flag_internal(flag_name, std::move(fun), std::move(flag_description));
         return detail::default_flag_modifiers<T>(opt);
