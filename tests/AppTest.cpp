@@ -2240,6 +2240,40 @@ TEST_CASE_METHOD(TApp, "ExcludesFlags", "[app]") {
     CHECK_THROWS_AS(opt->excludes(opt), CLI::IncorrectConstruction);
 }
 
+TEST_CASE_METHOD(TApp, "RemoveExcludesFlags", "[app]") {
+    CLI::Option *opt = app.add_flag("-s,--string");
+    CLI::Option *nostr = app.add_flag("--nostr")->excludes(opt);
+
+    args = {"--nostr", "-s"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    args = {"-s", "--nostr"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    CHECK(app.help().find("Excludes:") != std::string::npos);
+
+    CHECK(nostr->remove_excludes(opt));
+    CHECK_FALSE(nostr->remove_excludes(opt));
+
+    args = {"--nostr", "-s"};
+    CHECK_NOTHROW(run());
+
+    args = {"-s", "--nostr"};
+    CHECK_NOTHROW(run());
+
+    CHECK(app.help().find("Excludes:") == std::string::npos);
+    CHECK_FALSE(opt->remove_excludes(nostr));
+
+    // Also verify removing from the opposite option works symmetrically.
+    nostr->excludes(opt);
+    args = {"--nostr", "-s"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    CHECK(opt->remove_excludes(nostr));
+    CHECK_NOTHROW(run());
+    CHECK_FALSE(nostr->remove_excludes(opt));
+}
+
 TEST_CASE_METHOD(TApp, "ExcludesMixedFlags", "[app]") {
     CLI::Option *opt1 = app.add_flag("--opt1");
     app.add_flag("--opt2");
