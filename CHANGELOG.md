@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Negated flags (`!--no-flag`) bound to an unsigned integer give `0` when the
+  count would be negative, as documented, instead of a `ConversionError`.
 - Fix an out-of-bounds read when an empty string is parsed as a complex number
   (for example by `CLI::TypeValidator`).
 - Reject NaN values from numeric bound validator (`CLI::Bound`). `CLI::Bound`
