@@ -1556,6 +1556,11 @@ process in a subclass of either formatter. If you want to make a new formatter
 from scratch, you can do that too; you just need to implement the correct
 signature. see [formatting][] for more details.
 
+Call `app.get_formatter()->enable_color()` to add ANSI colors to help generated
+by the default formatter. Colors are off by default. When enabled, help strings
+include the escape sequences even when written to a file or pipe. Call
+`enable_color(false)` to restore plain text.
+
 ### Subclassing
 
 The App class was designed allow toolkits to subclass it, to provide preset

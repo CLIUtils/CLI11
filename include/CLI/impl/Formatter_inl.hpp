@@ -13,9 +13,10 @@
 
 // [CLI11:public_includes:set]
 #include <algorithm>
+#include <cstddef>
 #include <functional>
-#include <iomanip>
 #include <map>
+#include <ostream>
 #include <set>
 #include <sstream>
 #include <string>
@@ -26,6 +27,41 @@
 namespace CLI {
 // [CLI11:formatter_inl_hpp:verbatim]
 namespace detail {
+CLI11_INLINE std::string colorize_help(std::string text, const char *color, bool enabled) {
+    if(enabled && !text.empty())
+        return color + text + "\033[0m";
+    return text;
+}
+
+// Measure help columns in bytes as usual, excluding ANSI SGR (style) sequences.
+CLI11_INLINE std::size_t help_text_width(const std::string &text, bool colored) {
+    auto width = text.size();
+    if(colored) {
+        auto start = text.find("\033[");
+        while(start != std::string::npos) {
+            const auto end = text.find_first_not_of("0123456789;", start + 2);
+            if(end == std::string::npos)
+                break;
+            if(text[end] == 'm') {
+                width -= end - start + 1;
+                start = text.find("\033[", end + 1);
+            } else {
+                start = text.find("\033[", end);
+            }
+        }
+    }
+    return width;
+}
+
+CLI11_INLINE std::size_t
+write_help_column(std::ostream &out, const std::string &text, int column_width, std::size_t text_width) {
+    const auto width = static_cast<std::size_t>((std::max)(column_width, 0));
+    out << text;
+    if(text_width < width)
+        out << std::string(width - text_width, ' ');
+    return (std::max)(width, text_width);
+}
+
 CLI11_INLINE std::string indent_block(const std::string &input, const std::string &indent) {
     std::stringstream out;
     bool line_start = true;
@@ -62,7 +98,7 @@ CLI11_INLINE std::string
 Formatter::make_group(std::string group, bool is_positional, std::vector<const Option *> opts) const {
     std::stringstream out;
 
-    out << "\n" << group << ":\n";
+    out << '\n' << detail::colorize_help(std::move(group), "\033[1;33m", color_enabled_) << ":\n";
     for(const Option *opt : opts) {
         out << make_option(opt, is_positional);
     }
@@ -140,9 +176,9 @@ CLI11_INLINE std::string Formatter::make_usage(const App *app, std::string name)
     out << '\n';
 
     if(name.empty())
-        out << get_label("Usage") << ':';
+        out << detail::colorize_help(get_label("Usage"), "\033[1;33m", color_enabled_) << ':';
     else
-        out << name;
+        out << detail::colorize_help(std::move(name), "\033[1;33m", color_enabled_);
 
     std::vector<std::string> groups = app->get_groups();
 
@@ -199,7 +235,7 @@ CLI11_INLINE std::string Formatter::make_help(const App *app, std::string name, 
     std::stringstream out;
     if((app->get_name().empty()) && (app->get_parent() != nullptr)) {
         if(app->get_group() != "SUBCOMMANDS") {
-            out << app->get_group() << ':';
+            out << detail::colorize_help(app->get_group(), "\033[1;33m", color_enabled_) << ':';
         }
     }
     if(is_description_paragraph_formatting_enabled()) {
@@ -250,7 +286,7 @@ CLI11_INLINE std::string Formatter::make_subcommands(const App *app, AppFormatMo
 
     // For each group, filter out and print subcommands
     for(const std::string &group : subcmd_groups_seen) {
-        out << '\n' << group << ":\n";
+        out << '\n' << detail::colorize_help(group, "\033[1;33m", color_enabled_) << ":\n";
         std::vector<const App *> subcommands_group = app->get_subcommands(
             [&group](const App *sub_app) { return detail::to_lower(sub_app->get_group()) == detail::to_lower(group); });
         for(const App *new_com : subcommands_group) {
@@ -270,14 +306,17 @@ CLI11_INLINE std::string Formatter::make_subcommands(const App *app, AppFormatMo
 
 CLI11_INLINE std::string Formatter::make_subcommand(const App *sub) const {
     std::stringstream out;
-    std::string name = "  " + sub->get_display_name(true) + (sub->get_required() ? " " + get_label("REQUIRED") : "");
+    std::string name = "  " + detail::colorize_help(sub->get_display_name(true), "\033[1;36m", color_enabled_);
+    if(sub->get_required())
+        name += " " + detail::colorize_help(get_label("REQUIRED"), "\033[1;31m", color_enabled_);
 
-    out << std::setw(static_cast<int>(column_width_)) << std::left << name;
+    const auto name_width = detail::help_text_width(name, color_enabled_);
+    detail::write_help_column(out, name, static_cast<int>(column_width_), name_width);
 
     const std::string desc = sub->get_description();
     if(!desc.empty()) {
         bool skipFirstLinePrefix = true;
-        if(name.length() >= column_width_) {
+        if(name_width >= column_width_) {
             out << '\n';
             skipFirstLinePrefix = false;
         }
@@ -293,7 +332,7 @@ CLI11_INLINE std::string Formatter::make_expanded(const App *sub, AppFormatMode 
     const bool is_option_group = sub->get_name().empty();
     const std::string body_indent = is_option_group ? "  " : "";
 
-    out << sub->get_display_name(true) << '\n';
+    out << detail::colorize_help(sub->get_display_name(true), "\033[1;36m", color_enabled_) << '\n';
 
     if(is_description_paragraph_formatting_enabled()) {
         detail::streamOutAsParagraph(
@@ -331,13 +370,16 @@ CLI11_INLINE std::string Formatter::make_expanded(const App *sub, AppFormatMode 
 CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_positional) const {
     std::stringstream out;
     if(is_positional) {
-        const std::string left = "  " + make_option_name(opt, true) + make_option_opts(opt);
+        const std::string left = "  " +
+                                 detail::colorize_help(make_option_name(opt, true), "\033[1;36m", color_enabled_) +
+                                 make_option_opts(opt);
         const std::string desc = make_option_desc(opt);
-        out << std::setw(static_cast<int>(column_width_)) << std::left << left;
+        const auto left_width = detail::help_text_width(left, color_enabled_);
+        detail::write_help_column(out, left, static_cast<int>(column_width_), left_width);
 
         if(!desc.empty()) {
             bool skipFirstLinePrefix = true;
-            if(left.length() >= column_width_) {
+            if(left_width >= column_width_) {
                 out << '\n';
                 skipFirstLinePrefix = false;
             }
@@ -364,7 +406,6 @@ CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_posit
         std::string shortNames = detail::join(vshortNames, ", ");
         std::string longNames = detail::join(vlongNames, ", ");
 
-        // Calculate setw sizes
         // Short names take enough width to align long names at the desired ratio
         const auto shortNamesColumnWidth =
             static_cast<int>(static_cast<float>(column_width_) * long_option_alignment_ratio_);
@@ -372,20 +413,22 @@ CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_posit
         int shortNamesOverSize = 0;
 
         // Print short names
+        std::size_t short_text_width = 0;
         if(!shortNames.empty()) {
-            shortNames = "  " + shortNames;  // Indent
+            shortNames = "  " + detail::colorize_help(std::move(shortNames), "\033[1;32m", color_enabled_);
             if(longNames.empty() && !opts.empty())
                 shortNames += opts;  // Add opts if only short names and no long names
             if(!longNames.empty())
                 shortNames += ",";
-            if(static_cast<int>(shortNames.length()) >= shortNamesColumnWidth) {
+            short_text_width = detail::help_text_width(shortNames, color_enabled_);
+            if(static_cast<int>(short_text_width) >= shortNamesColumnWidth) {
                 shortNames += " ";
-                shortNamesOverSize = static_cast<int>(shortNames.length()) - shortNamesColumnWidth;
+                ++short_text_width;
+                shortNamesOverSize = static_cast<int>(short_text_width) - shortNamesColumnWidth;
             }
-            out << std::setw(shortNamesColumnWidth) << std::left << shortNames;
-        } else {
-            out << std::setw(shortNamesColumnWidth) << std::left << "";
         }
+        const auto short_column_width =
+            detail::write_help_column(out, shortNames, shortNamesColumnWidth, short_text_width);
 
         // Adjust long name column width in case of short names column reaching into long names column
         shortNamesOverSize =
@@ -393,20 +436,23 @@ CLI11_INLINE std::string Formatter::make_option(const Option *opt, bool is_posit
         const auto adjustedLongNamesColumnWidth = longNamesColumnWidth - shortNamesOverSize;
 
         // Print long names
+        std::size_t long_text_width = 0;
         if(!longNames.empty()) {
+            longNames = detail::colorize_help(std::move(longNames), "\033[1;36m", color_enabled_);
             if(!opts.empty())
                 longNames += opts;
-            if(static_cast<int>(longNames.length()) >= adjustedLongNamesColumnWidth)
+            long_text_width = detail::help_text_width(longNames, color_enabled_);
+            if(static_cast<int>(long_text_width) >= adjustedLongNamesColumnWidth) {
                 longNames += " ";
-
-            out << std::setw(adjustedLongNamesColumnWidth) << std::left << longNames;
-        } else {
-            out << std::setw(adjustedLongNamesColumnWidth) << std::left << "";
+                ++long_text_width;
+            }
         }
+        const auto long_column_width =
+            detail::write_help_column(out, longNames, adjustedLongNamesColumnWidth, long_text_width);
 
         if(!desc.empty()) {
             bool skipFirstLinePrefix = true;
-            if(out.str().length() > column_width_) {
+            if(short_column_width + long_column_width > column_width_) {
                 out << '\n';
                 skipFirstLinePrefix = false;
             }
@@ -452,7 +498,7 @@ CLI11_INLINE std::string Formatter::make_option_opts(const Option *opt) const {
             }
             if(enable_option_defaults_) {
                 if(!opt->get_default_str().empty())
-                    out << " [" << opt->get_default_str() << "] ";
+                    out << " [" << detail::colorize_help(opt->get_default_str(), "\033[2m", color_enabled_) << "] ";
             }
             if(opt->get_expected_max() == detail::expected_max_vector_size)
                 out << " ...";
@@ -460,7 +506,7 @@ CLI11_INLINE std::string Formatter::make_option_opts(const Option *opt) const {
                 out << " x " << opt->get_expected();
 
             if(opt->get_required())
-                out << " " << get_label("REQUIRED");
+                out << ' ' << detail::colorize_help(get_label("REQUIRED"), "\033[1;31m", color_enabled_);
         }
         if(!opt->get_envname().empty())
             out << " (" << get_label("Env") << ":" << opt->get_envname() << ")";
