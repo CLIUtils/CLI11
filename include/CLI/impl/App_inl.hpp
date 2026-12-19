@@ -2800,6 +2800,75 @@ CLI11_INLINE void retire_option(App &app, const std::string &option_name) { reti
 
 namespace FailureMessage {
 
+/// Levenshtein distance function for suggesting valid subcommands when an incorrect one is given
+CLI11_INLINE size_t levenshtein_score(std::vector<size_t> &scores, std::string &s1, std::string &s2) {
+    scores.clear();
+    // We intersperse the two lists for data locality. [(0,0), (1,0), (0,1), (1,1), ...]
+    scores.resize((s2.length() + 1) * 2);
+    size_t idx0 = 1;
+    size_t idx1 = 0;
+
+    for(size_t i{0}; i <= s2.length(); i++) {
+        scores[i * 2] = i;
+    }
+
+    for(size_t i = 1; i <= s1.length(); i++) {
+        scores[idx0] = i;
+        for(size_t j = 1; j <= s2.length(); j++) {
+            scores[(2 * j) + idx0] =
+                (std::min)({/* Insertion Cost */
+                            scores[2 * j + idx1] + 1,
+                            /* Deletion Cost */
+                            scores[2 * (j - 1) + idx0] + 1,
+                            /* Substitution Cost */
+                            scores[2 * (j - 1) + idx1] + static_cast<size_t>(s1[i - 1] != s2[j - 1])});
+        }
+        std::swap(idx0, idx1);
+    }
+
+    return scores[(s2.length() * 2) - idx1];
+}
+
+/// Determine a recommended command when an incorrect one is given. Uses \ref edit_distance
+CLI11_INLINE std::string suggest(const App *app, const Error &e) {
+    std::string message = simple(app, e);
+
+    // Only suggest commands for unexpected arguments.
+    if(e.get_name() != "ExtrasError") {
+        return message;
+    }
+
+    auto extras = app->remaining(false);
+    if(extras.empty()) {
+        return message;
+    }
+
+    std::string &given_arg = extras.front();
+
+    // Skip options and very short strings.
+    if(given_arg.size() < 3 || given_arg[0] == '-') {
+        return message;
+    }
+
+    size_t currentScore = (std::numeric_limits<size_t>::max)();
+    std::vector<size_t> buffer{};
+    std::string suggestion{};
+    for(auto &subcommand : app->get_subcommands(nullptr)) {
+        auto dictEntry = subcommand->get_name();
+        size_t distance = levenshtein_score(buffer, given_arg, dictEntry);
+        if(distance < currentScore) {
+            currentScore = distance;
+            suggestion = dictEntry;
+        }
+    }
+
+    if(!suggestion.empty()) {
+        message += "Did you mean '" + suggestion + "'?\n";
+    }
+
+    return message;
+}
+
 CLI11_INLINE std::string simple(const App *app, const Error &e) {
     std::string header = std::string(e.what()) + "\n";
     std::vector<std::string> names;
