@@ -2536,17 +2536,20 @@ TEST_CASE_METHOD(TApp, "IniSection", "[config]") {
         std::ofstream out{tmpini};
         out << "[config]" << '\n';
         out << "val=2" << '\n';
+        out << "other=7" << '\n';
         out << "subsubcom.val=3" << '\n';
         out << "[default]" << '\n';
         out << "val=1" << '\n';
     }
 
-    int val{0};
+    int val{0}, other{0};
     app.add_option("--val", val);
+    app.add_option("--other", other);
 
     run();
 
     CHECK(2 == val);
+    CHECK(7 == other);
 }
 
 TEST_CASE_METHOD(TApp, "IniSection2", "[config]") {
@@ -2617,36 +2620,44 @@ TEST_CASE_METHOD(TApp, "TomlSectionNumber", "[config]") {
         out << "val=1" << '\n';
         out << "[[config]]" << '\n';
         out << "val=2" << '\n';
+        out << "other=3" << '\n';
         out << "subsubcom.val=3" << '\n';
         out << "[[config]]" << '\n';
         out << "val=4" << '\n';
+        out << "other=5" << '\n';
         out << "subsubcom.val=3" << '\n';
         out << "[[config]]" << '\n';
         out << "val=6" << '\n';
+        out << "other=7" << '\n';
         out << "subsubcom.val=3" << '\n';
     }
 
-    int val{0};
+    int val{0}, other{0};
     app.add_option("--val", val);
+    app.add_option("--other", other);
 
     run();
 
     CHECK(2 == val);
+    CHECK(3 == other);
 
     auto &index = app.get_config_formatter_base()->indexRef();
     index = 1;
     run();
 
     CHECK(4 == val);
+    CHECK(5 == other);
 
     index = -1;
     run();
     // Take the first section in this case
     CHECK(2 == val);
+    CHECK(3 == other);
     index = 2;
     run();
 
     CHECK(6 == val);
+    CHECK(7 == other);
 }
 
 TEST_CASE_METHOD(TApp, "IniSubcommandConfigurableParseComplete", "[config]") {
