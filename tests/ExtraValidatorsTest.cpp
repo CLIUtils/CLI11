@@ -83,6 +83,19 @@ TEST_CASE("Validators: IPV4 negative zero", "[helpers]") {
     }
 }
 
+TEST_CASE("Validators: IPV4 non-numeric octets", "[helpers]") {
+    // lexical_cast accepts "true" as 1 and strips group separators such as
+    // ',' and '_'; neither makes a valid IPv4 octet.
+    for(std::string ip : {"true.0.0.1", "127.0.0.true", "2,55.0.0.1", "2_55.0.0.1"}) {
+        INFO(ip);
+        CHECK_FALSE(CLI::ValidIPV4(ip).empty());
+    }
+    for(std::string ip : {"127.0.0.1", "0x7f.0.0.1", "127.0.0.0b1", "127.0.0.0o1", "+127.0.0.1", " 127.0.0.1"}) {
+        INFO(ip);
+        CHECK(CLI::ValidIPV4(ip).empty());
+    }
+}
+
 TEST_CASE("Validators: NumberValidator", "[helpers]") {
     std::string num = "1.1.1.1";
     CHECK_FALSE(CLI::Number(num).empty());
