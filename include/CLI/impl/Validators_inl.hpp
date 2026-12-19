@@ -152,7 +152,12 @@ CLI11_INLINE Validator Validator::operator!() const {
     const std::function<std::string(std::string & res)> &f1 = func_;
 
     newval.func_ = [f1, dfunc1](std::string &test) -> std::string {
-        std::string s1 = f1(test);
+        std::string s1;
+        try {
+            s1 = f1(test);
+        } catch(const ValidationError &) {
+            return std::string{};
+        }
         if(s1.empty()) {
             return std::string("check ") + dfunc1() + " succeeded improperly";
         }
