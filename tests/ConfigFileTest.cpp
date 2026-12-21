@@ -3555,19 +3555,49 @@ TEST_CASE("IniFlagValueRoundTrip", "[config]") {
 }
 
 TEST_CASE("IniFlagValueOverrideOneRoundTrip", "[config]") {
+    // an explicit numeric 1 is an override, not the bare flag, in both formats
+    auto ini = GENERATE(false, true);
     CLI::App app1;
     int written{-1};
-    app1.add_flag("--a{2},--b{3}", written);
-    app1.parse(std::vector<std::string>{"--b=1"});
+    app1.add_flag("--low{2},--high{3}", written);
+    if(ini) {
+        app1.config_formatter(std::make_shared<CLI::ConfigINI>());
+    }
+    app1.parse(std::vector<std::string>{"--high=1"});
+    std::string config = app1.config_to_str();
 
     CLI::App app2;
     int read{-1};
-    app2.add_flag("--a{2},--b{3}", read);
-    std::stringstream stream{app1.config_to_str()};
+    app2.add_flag("--low{2},--high{3}", read);
+    if(ini) {
+        app2.config_formatter(std::make_shared<CLI::ConfigINI>());
+    }
+    std::stringstream stream{config};
     app2.parse_from_stream(stream);
 
     CHECK(written == 1);
+    CHECK(config == "low=1\n");
     CHECK(read == 1);
+}
+
+TEST_CASE("IniFlagValueOneVersusTrue", "[config]") {
+    // `low=1` keeps 1, while `low=true` and a bare `low` select the value of `--low{2}`
+    auto ini = GENERATE(false, true);
+    auto read_back = [ini](const std::string &config) {
+        CLI::App app;
+        int read{-1};
+        app.add_flag("--low{2},--high{3}", read);
+        if(ini) {
+            app.config_formatter(std::make_shared<CLI::ConfigINI>());
+        }
+        std::stringstream stream{config};
+        app.parse_from_stream(stream);
+        return read;
+    };
+
+    CHECK(read_back("low=1\n") == 1);
+    CHECK(read_back("low=true\n") == 2);
+    CHECK(read_back("low\n") == 2);
 }
 
 TEST_CASE_METHOD(TApp, "IniFlagValueStringOverrideKept", "[config]") {
