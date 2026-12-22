@@ -717,9 +717,9 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                 }
 
                 bool isDefault = false;
+                results_t res;
                 if(value.empty() && include_default_values) {
                     if(!opt->get_default_str().empty()) {
-                        results_t res;
                         opt->results(res);
                         value = detail::ini_join(res, arraySeparator, arrayStart, arrayEnd, stringQuote, literalQuote);
                     } else if(opt->get_expected_min() == 0) {
@@ -765,8 +765,9 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                             }
                         }
                         // an unquoted `true` is read back as the bare flag
-                        if(value == "true" && results.size() == 1 &&
-                           opt->get_flag_value(single_name, "{}") != results.front()) {
+                        const results_t &written = isDefault ? res : results;
+                        if(value == "true" && written.size() == 1 &&
+                           opt->get_flag_value(single_name, "{}") != written.front()) {
                             value = std::string(1, stringQuote) + value + stringQuote;
                         }
                     }

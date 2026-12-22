@@ -3641,6 +3641,32 @@ TEST_CASE("IniFlagValueLiteralTrueRoundTrip", "[config]") {
     CHECK(read == "true");
 }
 
+TEST_CASE("IniFlagValueLiteralTrueDefaultRoundTrip", "[config]") {
+    // a string default of `true` written with the defaults is a literal value, not the bare flag
+    auto ini = GENERATE(false, true);
+    CLI::App app1;
+    std::string written{"true"};
+    app1.add_flag("--mode{auto},--manual{manual}", written)->default_val(written);
+    if(ini) {
+        app1.config_formatter(std::make_shared<CLI::ConfigINI>());
+    }
+    app1.parse(std::vector<std::string>{});
+    std::string config = app1.config_to_str(true);
+
+    CLI::App app2;
+    std::string read{"true"};
+    app2.add_flag("--mode{auto},--manual{manual}", read)->default_val(read);
+    if(ini) {
+        app2.config_formatter(std::make_shared<CLI::ConfigINI>());
+    }
+    std::stringstream stream{config};
+    app2.parse_from_stream(stream);
+
+    CHECK(written == "true");
+    CHECK(config == "mode=\"true\"\n");
+    CHECK(read == "true");
+}
+
 TEST_CASE("IniFlagValueSkipsReservedName", "[config]") {
     CLI::App app1;
     int written{-1};
