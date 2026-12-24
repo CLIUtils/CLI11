@@ -27,6 +27,15 @@
 #endif
 #endif
 
+#if defined(CLI11_CPP17)
+#if defined(__has_include)
+#if __has_include(<optional>)
+#include <optional>
+#define CLI11_HAS_OPTIONAL
+#endif
+#endif
+#endif
+
 #if (defined(CLI11_ENABLE_EXTRA_VALIDATORS) && CLI11_ENABLE_EXTRA_VALIDATORS == 1) ||                                  \
     (!defined(CLI11_DISABLE_EXTRA_VALIDATORS) || CLI11_DISABLE_EXTRA_VALIDATORS == 0)
 
@@ -138,6 +147,50 @@ TEST_CASE_METHOD(TApp, "EnumCheckedTransformUint8", "[transform]") {
     run();
     CHECK(type == FooType::A);
 }
+
+#if defined(CLI11_HAS_OPTIONAL)
+// Mapping to std::optional values used to turn every valid name into an
+// empty string, so an optional bound variable always ended up empty.
+TEST_CASE_METHOD(TApp, "OptionalEnumCheckedTransform", "[transform]") {
+    enum class severity { trace, debug, info };
+    const std::unordered_map<std::string, std::optional<severity>> severity_map{
+        {"trace", severity::trace},
+        {"debug", severity::debug},
+        {"silent", std::nullopt},
+    };
+    std::optional<severity> value{severity::info};
+    app.add_option("--log-level", value)->transform(CLI::CheckedTransformer(severity_map));
+
+    args = {"--log-level", "trace"};
+    run();
+    CHECK(value == severity::trace);
+
+    args = {"--log-level", "debug"};
+    run();
+    CHECK(value == severity::debug);
+
+    args = {"--log-level", "silent"};
+    run();
+    CHECK(!value.has_value());
+
+    args = {"--log-level", "loud"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+}
+
+TEST_CASE_METHOD(TApp, "OptionalIntTransform", "[transform]") {
+    std::optional<int> value;
+    app.add_option("-s", value)
+        ->transform(CLI::Transformer(CLI::TransformPairs<std::optional<int>>{{"one", 1}, {"none", std::nullopt}}));
+
+    args = {"-s", "one"};
+    run();
+    CHECK(value == 1);
+
+    args = {"-s", "none"};
+    run();
+    CHECK(!value.has_value());
+}
+#endif
 
 // from jzakrzewski Issue #330
 TEST_CASE_METHOD(TApp, "EnumCheckedDefaultTransform", "[transform]") {
