@@ -301,6 +301,23 @@ template <typename T, typename _ = void> struct is_wrapper : std::false_type {};
 template <typename T>
 struct is_wrapper<T, conditional_t<false, void_t<typename T::value_type>, void>> : public std::true_type {};
 
+// check to see if an object is optional-like (fail by default); this covers
+// std::optional, boost::optional and similar wrappers that may or may not
+// hold a value, without depending on any particular optional implementation
+template <typename T, typename _ = void> struct is_optional_like_impl : std::false_type {};
+
+// an optional-like type has a value_type, can be tested for a contained
+// value, and dereferences to that value
+template <typename T>
+struct is_optional_like_impl<T,
+                             conditional_t<false,
+                                           void_t<typename T::value_type,
+                                                  decltype(static_cast<bool>(std::declval<const T &>())),
+                                                  decltype(*std::declval<const T &>())>,
+                                           void>> : public std::true_type {};
+
+template <typename T> struct is_optional_like : is_optional_like_impl<typename std::decay<T>::type> {};
+
 // Check for tuple like types, as in classes with a tuple_size type trait
 // Even though in C++26 std::complex gains a std::tuple interface, for our purposes we treat is as NOT a tuple
 template <typename S> class is_tuple_like {
@@ -371,7 +388,8 @@ std::string to_string(T &&value) {
 
 template <typename T,
           enable_if_t<!std::is_convertible<T, std::string>::value && !std::is_constructible<std::string, T>::value &&
-                          is_ostreamable<T>::value && std::is_floating_point<typename std::decay<T>::type>::value,
+                          is_ostreamable<T>::value && !is_optional_like<T>::value &&
+                          std::is_floating_point<typename std::decay<T>::type>::value,
                       detail::enabler> = detail::dummy>
 std::string to_string(T &&value) {
     return float_to_string(value);
@@ -380,7 +398,8 @@ std::string to_string(T &&value) {
 /// Convert an object to a string (streaming must be supported for that type)
 template <typename T,
           enable_if_t<!std::is_convertible<T, std::string>::value && !std::is_constructible<std::string, T>::value &&
-                          is_ostreamable<T>::value && !std::is_floating_point<typename std::decay<T>::type>::value,
+                          is_ostreamable<T>::value && !is_optional_like<T>::value &&
+                          !std::is_floating_point<typename std::decay<T>::type>::value,
                       detail::enabler> = detail::dummy>
 std::string to_string(T &&value) {
     std::stringstream stream;
@@ -409,7 +428,7 @@ template <
     typename T,
     enable_if_t<!std::is_convertible<T, std::string>::value && !std::is_constructible<std::string, T>::value &&
                     !is_ostreamable<T>::value && !is_readable_container<typename std::remove_const<T>::type>::value &&
-                    !is_tuple_like<T>::value,
+                    !is_tuple_like<T>::value && !is_optional_like<T>::value,
                 detail::enabler> = detail::dummy>
 inline std::string to_string(T &&) {
     return {};
@@ -418,7 +437,8 @@ inline std::string to_string(T &&) {
 /// convert a readable container to a string
 template <typename T,
           enable_if_t<!std::is_convertible<T, std::string>::value && !std::is_constructible<std::string, T>::value &&
-                          !is_ostreamable<T>::value && is_readable_container<T>::value && !is_tuple_like<T>::value,
+                          !is_ostreamable<T>::value && is_readable_container<T>::value && !is_tuple_like<T>::value &&
+                          !is_optional_like<T>::value,
                       detail::enabler> = detail::dummy>
 inline std::string to_string(T &&variable) {
     auto cval = variable.begin();
@@ -431,6 +451,16 @@ inline std::string to_string(T &&variable) {
         defaults.emplace_back(CLI::detail::to_string(*cval));
     }
     return {"[" + detail::join(defaults) + "]"};
+}
+
+/// Convert an optional-like value to a string, using an empty string when
+/// it does not hold a value
+template <typename T,
+          enable_if_t<!std::is_convertible<T, std::string>::value && !std::is_constructible<std::string, T>::value &&
+                          is_optional_like<T>::value,
+                      detail::enabler> = detail::dummy>
+inline std::string to_string(T &&value) {
+    return value ? to_string(*value) : std::string{};
 }
 
 /// Convert a tuple like object to a string
@@ -514,9 +544,17 @@ std::string value_string(const T &value) {
 }
 /// for other types just use the regular to_string function
 template <typename T,
-          enable_if_t<!std::is_enum<T>::value && !std::is_arithmetic<T>::value, detail::enabler> = detail::dummy>
+          enable_if_t<!std::is_enum<T>::value && !std::is_arithmetic<T>::value && !is_optional_like<T>::value,
+                      detail::enabler> = detail::dummy>
 auto value_string(const T &value) -> decltype(to_string(value)) {
     return to_string(value);
+}
+
+/// get a string as a convertible value for optional-like types, using an
+/// empty string when there is no contained value
+template <typename T, enable_if_t<is_optional_like<T>::value, detail::enabler> = detail::dummy>
+std::string value_string(const T &value) {
+    return value ? value_string(*value) : std::string{};
 }
 
 /// template to get the underlying value type if it exists or use a default
