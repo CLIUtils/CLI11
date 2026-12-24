@@ -265,12 +265,47 @@ class Range : public Validator {
         : Range(static_cast<T>(0), max_val, validator_name) {}
 };
 
-/// Check for a non negative number
-CLI11_MODULE_INLINE const Range NonNegativeNumber((std::numeric_limits<double>::max)(), "NONNEGATIVE");
+class NonNegativeNumberClass : public Validator {
+  public:
+    template <typename T = double> NonNegativeNumberClass() : Validator("NONNEGATIVE") {
+        func_ = [](std::string &input) {
+            using CLI::detail::lexical_cast;
+            T val;
+            bool converted = lexical_cast(input, val);
+            static const T max_val{(std::numeric_limits<T>::max)()};
+            if((!converted) || detail::is_nan(val) || val < static_cast<T>(0) || val > max_val) {
+                std::stringstream out;
+                out << "Value " << input << " must be a non-negative number";
+                out << " (less or equal to " << max_val << ")";
+                return out.str();
+            }
+            return std::string{};
+        };
+    }
+};
 
-/// Check for a positive valued number (val>0.0), <double>::denorm_min is the smallest positive number
-CLI11_MODULE_INLINE const
-    Range PositiveNumber((std::numeric_limits<double>::denorm_min)(), (std::numeric_limits<double>::max)(), "POSITIVE");
+CLI11_MODULE_INLINE const NonNegativeNumberClass NonNegativeNumber;
+
+class PositiveNumberClass : public Validator {
+  public:
+    template <typename T = double> PositiveNumberClass() : Validator("POSITIVE") {
+        func_ = [](std::string &input) {
+            using CLI::detail::lexical_cast;
+            T val;
+            bool converted = lexical_cast(input, val);
+            static const T max_val{(std::numeric_limits<T>::max)()};
+            if((!converted) || detail::is_nan(val) || val <= static_cast<T>(0) || val > max_val) {
+                std::stringstream out;
+                out << "Value " << input << " must be a positive number";
+                out << " (less or equal to " << max_val << ")";
+                return out.str();
+            }
+            return std::string{};
+        };
+    }
+};
+
+CLI11_MODULE_INLINE const PositiveNumberClass PositiveNumber;
 
 namespace detail {
 // the following suggestion was made by Nikita Ofitserov(@himikof)

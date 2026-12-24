@@ -2515,7 +2515,23 @@ TEST_CASE_METHOD(TApp, "NonNegative", "[app]") {
         CHECK(false);
     } catch(const CLI::ValidationError &e) {
         std::string emess = e.what();
-        CHECK(emess.size() < 70U);
+        CHECK_THAT(emess, Contains("must be a non-negative number"));
+    }
+}
+
+TEST_CASE_METHOD(TApp, "Positive", "[app]") {
+
+    std::string res;
+    app.add_option("--one", res)->check(CLI::PositiveNumber);
+
+    args = {"--one=0"};
+    try {
+        // this should throw
+        run();
+        CHECK(false);
+    } catch(const CLI::ValidationError &e) {
+        std::string emess = e.what();
+        CHECK_THAT(emess, Contains("must be a positive number"));
     }
 }
 
