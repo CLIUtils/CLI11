@@ -309,16 +309,14 @@ template <typename T, typename _ = void> struct is_optional_like_impl : std::fal
 // an optional-like type has a value_type, can be tested for a contained
 // value, and dereferences to that value
 template <typename T>
-struct is_optional_like_impl<
-    T,
-    conditional_t<false,
-                  void_t<typename T::value_type,
-                         decltype(static_cast<bool>(std::declval<const T &>())),
-                         decltype(*std::declval<const T &>())>,
-                  void>> : public std::true_type {};
+struct is_optional_like_impl<T,
+                             conditional_t<false,
+                                           void_t<typename T::value_type,
+                                                  decltype(static_cast<bool>(std::declval<const T &>())),
+                                                  decltype(*std::declval<const T &>())>,
+                                           void>> : public std::true_type {};
 
-template <typename T>
-struct is_optional_like : is_optional_like_impl<typename std::decay<T>::type> {};
+template <typename T> struct is_optional_like : is_optional_like_impl<typename std::decay<T>::type> {};
 
 // Check for tuple like types, as in classes with a tuple_size type trait
 // Even though in C++26 std::complex gains a std::tuple interface, for our purposes we treat is as NOT a tuple
