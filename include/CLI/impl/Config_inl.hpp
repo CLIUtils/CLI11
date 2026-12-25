@@ -723,7 +723,10 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                     } else if(opt->get_expected_min() == 0) {
                         value = "false";
                     } else if(opt->get_run_callback_for_default() || !opt->get_required()) {
-                        value = "\"\"";  // empty string default value
+                        // an empty string cannot fill an option that needs several items, so leave that option out
+                        if(opt->get_items_expected_min() <= 1) {
+                            value = "\"\"";  // empty string default value
+                        }
                     } else {
                         value = "\"<REQUIRED>\"";
                     }

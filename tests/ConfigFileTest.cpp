@@ -4415,6 +4415,29 @@ TEST_CASE_METHOD(TApp, "IniOutputDefault", "[config]") {
     CHECK_THAT(str, Contains("simple=7"));
 }
 
+TEST_CASE_METHOD(TApp, "IniOutputDefaultUnsetMultiItem", "[config]") {
+
+    std::pair<int, int> pr{0, 0};
+    std::tuple<int, int, int> tp{0, 0, 0};
+    std::vector<int> vec;
+    app.set_config("--config");
+    app.add_option("--pair", pr);
+    app.add_option("--tuple", tp);
+    app.add_option("--vec", vec)->expected(2, 3);
+    app.add_option("--required", pr)->required();
+    args = {"--required", "1", "2"};
+    run();
+
+    std::string str = app.config_to_str(true);
+    CHECK_THAT(str, !Contains("pair="));
+    CHECK_THAT(str, !Contains("tuple="));
+    CHECK_THAT(str, !Contains("vec="));
+
+    app.clear();
+    std::istringstream input(str);
+    CHECK_NOTHROW(app.parse_from_stream(input));
+}
+
 TEST_CASE_METHOD(TApp, "IniOutputSubcom", "[config]") {
 
     app.add_flag("--simple");
