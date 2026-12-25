@@ -223,6 +223,9 @@ template <typename Callable> inline std::string find_and_modify(std::string str,
 /// characters are assumed to be literal strings
 CLI11_INLINE std::size_t close_sequence(const std::string &str, std::size_t start, char closure_char);
 
+/// remove a trailing comment from a value, skipping comment characters inside quoted or bracketed list elements
+CLI11_INLINE std::string strip_value_comment(const std::string &value, char comment, char separator);
+
 /// Split a string '"one two" "three"' into 'one two', 'three'
 /// Quote characters can be backquote, ' or " or bracket characters [{(< with matching to the matching bracket
 CLI11_INLINE std::vector<std::string> split_up(std::string str, char delimiter = '\0');

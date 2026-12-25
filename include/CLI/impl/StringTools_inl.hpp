@@ -416,6 +416,28 @@ CLI11_INLINE std::size_t close_sequence(const std::string &str, std::size_t star
     return loc;
 }
 
+// remove a trailing comment from a value, skipping comment characters inside quoted or bracketed list elements
+CLI11_INLINE std::string strip_value_comment(const std::string &value, char comment, char separator) {
+    auto is_boundary = [separator](char ch) { return ch == ' ' || ch == '\t' || ch == separator; };
+    std::size_t loc{0};
+    while(loc < value.size()) {
+        if(value[loc] == comment) {
+            return value.substr(0, loc);
+        }
+        auto bracket = bracketChars().find(value[loc]);
+        if(bracket != std::string::npos && (loc == 0 || is_boundary(value[loc - 1]))) {
+            auto end = close_sequence(value, loc, matchBracketChars()[bracket]);
+            // a leading quote or bracket always protects its contents, later ones must close an element
+            if(loc == 0 || (end < value.size() &&
+                            (end + 1 == value.size() || is_boundary(value[end + 1]) || value[end + 1] == comment))) {
+                loc = end;
+            }
+        }
+        ++loc;
+    }
+    return value;
+}
+
 CLI11_INLINE std::vector<std::string> split_up(std::string str, char delimiter) {
 
     auto find_ws = [delimiter](char ch) {
