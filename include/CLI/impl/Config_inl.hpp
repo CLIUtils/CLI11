@@ -290,6 +290,26 @@ CLI11_INLINE std::size_t find_ml_close(const std::string &str, char quote, char 
     return std::string::npos;
 }
 
+/// @brief  check if a value contains a separator outside of its quoted elements
+CLI11_INLINE bool has_unquoted_separator(const std::string &str, char separator) {
+    // only spaces and the separator split elements, a tab does not
+    auto is_boundary = [separator](char ch) { return ch == ' ' || ch == separator; };
+    for(std::size_t loc = 0; loc < str.size(); ++loc) {
+        const char ch = str[loc];
+        if(ch == separator) {
+            return true;
+        }
+        // a quote only protects its contents if it encloses a whole element
+        if((ch == '"' || ch == '\'' || ch == '`') && (loc == 0 || is_boundary(str[loc - 1]))) {
+            const auto end = close_sequence(str, loc, ch);
+            if(end < str.size() && (end + 1 == str.size() || is_boundary(str[end + 1]))) {
+                loc = end;
+            }
+        }
+    }
+    return false;
+}
+
 /// @brief  find a matching configItem in a list
 CLI11_INLINE auto find_matching_config(std::vector<ConfigItem> &items,
                                        const std::vector<std::string> &parents,
@@ -544,7 +564,7 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
                 } else {
                     items_buffer = detail::split_up(item.substr(1, std::string::npos), aSep);
                 }
-            } else if((isDefaultArray || isINIArray) && item.find_first_of(aSep) != std::string::npos) {
+            } else if((isDefaultArray || isINIArray) && detail::has_unquoted_separator(item, aSep)) {
                 items_buffer = detail::split_up(item, aSep);
             } else if((isDefaultArray || isINIArray) && item.find_first_of(' ') != std::string::npos) {
                 items_buffer = detail::split_up(item, '\0');

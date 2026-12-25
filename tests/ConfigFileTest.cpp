@@ -193,6 +193,35 @@ TEST_CASE("StringBased: Vector", "[config]") {
     CHECK(output.at(2).inputs.at(2) == "seven");
 }
 
+TEST_CASE("StringBased: SpacedVectorQuotedComma", "[config]") {
+    std::stringstream ofile;
+
+    ofile << "one = 2024 \"red, green\"\n";
+    ofile << "two = \"red, green\" 2024 true\n";
+    ofile << "three = 1 'a,b' `c, d`\n";
+    ofile << "four = 1, \"red, green\"\n";
+    ofile << "five = 2024 \"red, green\n";
+    ofile << "six = 5 o'clock, 6 o'clock\n";
+    ofile << "seven = \"a,b\"c\n";
+    ofile << "eight = \"a,b\"\t\"c,d\"\n";
+
+    ofile.seekg(0, std::ios::beg);
+
+    std::vector<CLI::ConfigItem> output = CLI::ConfigINI().from_config(ofile);
+
+    REQUIRE(output.size() == 8u);
+    // a comma inside quotes does not separate elements
+    CHECK(output.at(0).inputs == std::vector<std::string>{"2024", "red, green"});
+    CHECK(output.at(1).inputs == std::vector<std::string>{"red, green", "2024", "true"});
+    CHECK(output.at(2).inputs == std::vector<std::string>{"1", "a,b", "c, d"});
+    // a comma outside a complete quoted element still does
+    CHECK(output.at(3).inputs == std::vector<std::string>{"1", "red, green"});
+    CHECK(output.at(4).inputs == std::vector<std::string>{"2024 \"red", "green"});
+    CHECK(output.at(5).inputs == std::vector<std::string>{"5 o'clock", "6 o'clock"});
+    CHECK(output.at(6).inputs == std::vector<std::string>{"a,b", "c"});
+    CHECK(output.at(7).inputs == std::vector<std::string>{"a,b", "c,d"});
+}
+
 TEST_CASE("StringBased: TomlVector", "[config]") {
     std::stringstream ofile;
 
@@ -4169,6 +4198,25 @@ TEST_CASE_METHOD(TApp, "IniOutputSimple", "[config]") {
 
     std::string str = app.config_to_str();
     CHECK(str == "simple=3\n");
+}
+
+TEST_CASE_METHOD(TApp, "IniOutputVectorQuotedComma", "[config]") {
+
+    std::vector<std::string> seat;
+    app.add_option("--seat", seat);
+    app.config_formatter(std::make_shared<CLI::ConfigINI>());
+    args = {"--seat", "2024", "red, green"};
+
+    run();
+
+    const std::string str = app.config_to_str();
+    CHECK(str == "seat=2024 \"red, green\"\n");
+
+    seat.clear();
+    app.clear();
+    std::stringstream out(str);
+    app.parse_from_stream(out);
+    CHECK(seat == std::vector<std::string>{"2024", "red, green"});
 }
 
 TEST_CASE_METHOD(TApp, "IniOutputNoConfigurable", "[config]") {
