@@ -208,6 +208,24 @@ TEST_CASE_METHOD(TApp, "streamTransformCheck", "[transform]") {
 }
 
 #if defined(CLI11_HAS_STRING_VIEW)
+namespace string_view_enum {
+enum class Level { High, Low };
+
+std::string_view to_string(Level level) {
+    return level == Level::High ? "high" : "low";
+}
+}  // namespace string_view_enum
+
+TEST_CASE_METHOD(TApp, "StringViewEnumTransform", "[transform]") {
+    auto level = string_view_enum::Level::Low;
+    std::map<std::string, string_view_enum::Level> levels{{"high", string_view_enum::Level::High},
+                                                         {"low", string_view_enum::Level::Low}};
+    app.add_option("--level", level)->transform(CLI::CheckedTransformer(levels));
+    args = {"--level", "high"};
+    run();
+    CHECK(level == string_view_enum::Level::High);
+}
+
 TEST_CASE_METHOD(TApp, "StringViewTransformFn", "[transform]") {
     std::string value;
     std::map<std::string_view, std::string_view> map = {// key length > std::string().capacity() [SSO length]
