@@ -15,7 +15,7 @@ int main(int argc, char **argv) {
     CLI::App app{"Validate alternating keys and values"};
     std::vector<std::string> entries;
     const std::map<std::string, std::vector<std::string>> allowed{{"key1", {"value1", "value2"}},
-                                                                 {"key2", {"foo", "bar", "baz"}}};
+                                                                  {"key2", {"foo", "bar", "baz"}}};
     app.add_option("entries", entries, "Alternating keys and values")->required();
     app.callback([&]() {
         if(entries.size() % 2 != 0)
