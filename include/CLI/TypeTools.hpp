@@ -483,8 +483,8 @@ template <typename T1,
           typename T2,
           typename T,
           enable_if_t<std::is_same<T1, T2>::value, detail::enabler> = detail::dummy>
-auto checked_to_string(T &&value) -> decltype(to_string(std::forward<T>(value))) {
-    return to_string(std::forward<T>(value));
+std::string checked_to_string(T &&value) {
+    return std::string(to_string(std::forward<T>(value)));
 }
 
 /// special template overload
