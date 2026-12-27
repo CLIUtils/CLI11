@@ -211,15 +211,13 @@ TEST_CASE_METHOD(TApp, "streamTransformCheck", "[transform]") {
 namespace string_view_enum {
 enum class Level { High, Low };
 
-std::string_view to_string(Level level) {
-    return level == Level::High ? "high" : "low";
-}
+std::string_view to_string(Level level) { return level == Level::High ? "high" : "low"; }
 }  // namespace string_view_enum
 
 TEST_CASE_METHOD(TApp, "StringViewEnumTransform", "[transform]") {
     auto level = string_view_enum::Level::Low;
     std::map<std::string, string_view_enum::Level> levels{{"high", string_view_enum::Level::High},
-                                                         {"low", string_view_enum::Level::Low}};
+                                                          {"low", string_view_enum::Level::Low}};
     app.add_option("--level", level)->transform(CLI::CheckedTransformer(levels));
     args = {"--level", "high"};
     run();
