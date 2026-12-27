@@ -1053,6 +1053,36 @@ TEST_CASE_METHOD(TApp, "ReverseOpt", "[app]") {
     CHECK(opt1->get_multi_option_policy() == CLI::MultiOptionPolicy::Reverse);
 }
 
+TEST_CASE_METHOD(TApp, "ReverseOptIndexedValidator", "[app]") {
+    std::vector<int> vals;
+    auto *opt = app.add_option("--val", vals)->multi_option_policy(CLI::MultiOptionPolicy::Reverse);
+    opt->check(CLI::PositiveNumber.application_index(0));
+    opt->check((!CLI::PositiveNumber).application_index(1));
+
+    args = {"--val=5", "--val=-2"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+
+    args = {"--val=-2", "--val=5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<int>({5, -2}));
+
+    opt->expected(1, 2);
+    opt->check(CLI::PositiveNumber.application_index(2));
+    args = {"--val", "-9", "-2", "5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<int>({5, -2}));
+}
+
+TEST_CASE_METHOD(TApp, "ReverseOptIndexedGroups", "[app]") {
+    std::vector<std::vector<int>> vals;
+    auto *opt = app.add_option("--val", vals)->type_size(1, 3)->multi_option_policy(CLI::MultiOptionPolicy::Reverse);
+    opt->check(CLI::PositiveNumber.application_index(0));
+
+    args = {"--val", "-1", "2", "--val", "-3", "-4", "5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<std::vector<int>>({{5, -4, -3}, {2, -1}}));
+}
+
 TEST_CASE_METHOD(TApp, "JoinOpt2", "[app]") {
 
     std::string str;

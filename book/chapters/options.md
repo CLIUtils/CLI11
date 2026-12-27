@@ -266,9 +266,9 @@ There are several options can be set through the
 | Sum       | If the values are numeric, it sums them and returns the result                    |
 | Reverse   | Selects the last expected number of values given and return them in reverse order |
 
-NOTE: For reverse, the index used for an indexed validator (a validator with an
-[application index](@ref book-validators)) is also applied in reverse order
-index 1 will be the last element and 2 second from last and so on.
+For `Reverse`, a validator's [application index](@ref book-validators) refers to
+the reversed result. Index `0` checks the last value supplied and index `1`
+checks the second to last.
 
 ## Using the `CLI::Option` pointer
 
