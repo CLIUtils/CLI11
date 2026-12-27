@@ -34,6 +34,12 @@ if(CLI11_BUILD_EXAMPLES_JSON AND CMAKE_VERSION VERSION_GREATER "3.14.7")
 endif()
 
 add_cli_exe(simple simple.cpp)
+add_cli_exe(key_value_validation key_value_validation.cpp)
+add_test(NAME key_value_valid COMMAND key_value_validation key1 value1 key2 foo)
+add_test(NAME key_value_invalid COMMAND key_value_validation key1 refused)
+set_tests_properties(key_value_invalid PROPERTIES WILL_FAIL TRUE)
+add_test(NAME key_value_incomplete COMMAND key_value_validation key1)
+set_tests_properties(key_value_incomplete PROPERTIES WILL_FAIL TRUE)
 add_test(NAME simple_basic COMMAND simple)
 add_test(NAME simple_all COMMAND simple -f filename.txt -c 12 --flag --flag -d 1.2)
 set_property(
