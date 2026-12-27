@@ -1320,20 +1320,15 @@ CLI11_INLINE void App::run_callback(bool final_mode, bool suppress_final_callbac
     }
 }
 
+CLI11_NODISCARD CLI11_INLINE bool App::_subcommand_max_reached() const noexcept {
+    return require_subcommand_max_ != 0 && parsed_subcommands_.size() >= require_subcommand_max_;
+}
+
 CLI11_NODISCARD CLI11_INLINE bool App::_valid_subcommand(const std::string &current, bool ignore_used) const {
-    // Don't match if max has been reached - but still check parents (only when fallthrough is enabled)
-    if(require_subcommand_max_ != 0 && parsed_subcommands_.size() >= require_subcommand_max_) {
-        return subcommand_fallthrough_ && parent_ != nullptr && parent_->_valid_subcommand(current, ignore_used);
-    }
-    auto *com = _find_subcommand(current, true, ignore_used);
-    if(com != nullptr) {
+    if(!_subcommand_max_reached() && _find_subcommand(current, true, ignore_used) != nullptr) {
         return true;
     }
-    // Check parent if exists, else return false
-    if(subcommand_fallthrough_) {
-        return parent_ != nullptr && parent_->_valid_subcommand(current, ignore_used);
-    }
-    return false;
+    return subcommand_fallthrough_ && parent_ != nullptr && parent_->_valid_subcommand(current, ignore_used);
 }
 
 CLI11_NODISCARD CLI11_INLINE detail::Classifier App::_recognize(const std::string &current,
@@ -1361,7 +1356,7 @@ CLI11_NODISCARD CLI11_INLINE detail::Classifier App::_recognize(const std::strin
     if((current == "++") && !name_.empty() && parent_ != nullptr)
         return detail::Classifier::SUBCOMMAND_TERMINATOR;
     auto dotloc = current.find_first_of('.');
-    if(dotloc != std::string::npos) {
+    if(dotloc != std::string::npos && !_subcommand_max_reached()) {
         auto *cm = _find_subcommand(current.substr(0, dotloc), true, ignore_used_subcommands);
         if(cm != nullptr) {
             auto res = cm->_recognize(current.substr(dotloc + 1), ignore_used_subcommands);
@@ -2116,7 +2111,7 @@ CLI11_INLINE bool App::_parse_positional(std::vector<std::string> &args, bool ha
     }
     /// Try to find a local subcommand that is repeated
     auto *com = _find_subcommand(args.back(), true, false);
-    if(com != nullptr && (require_subcommand_max_ == 0 || require_subcommand_max_ > parsed_subcommands_.size())) {
+    if(com != nullptr && !_subcommand_max_reached()) {
         if(haltOnSubcommand) {
             return false;
         }
@@ -2129,8 +2124,7 @@ CLI11_INLINE bool App::_parse_positional(std::vector<std::string> &args, bool ha
         /// subcommand in a broader way, if one exists let the parent deal with it
         auto *parent_app = (parent_ != nullptr) ? _get_fallthrough_parent() : this;
         com = parent_app->_find_subcommand(args.back(), true, false);
-        if(com != nullptr && (com->parent_->require_subcommand_max_ == 0 ||
-                              com->parent_->require_subcommand_max_ > com->parent_->parsed_subcommands_.size())) {
+        if(com != nullptr && !com->parent_->_subcommand_max_reached()) {
             return false;
         }
     }
@@ -2204,15 +2198,18 @@ CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
         _parse_positional(args, false);
         return true;
     }
-    auto *com = _find_subcommand(args.back(), true, true);
-    if(com == nullptr) {
-        // the main way to get here is using .notation
-        auto dotloc = args.back().find_first_of('.');
-        if(dotloc != std::string::npos) {
-            com = _find_subcommand(args.back().substr(0, dotloc), true, true);
-            if(com != nullptr) {
-                args.back() = args.back().substr(dotloc + 1);
-                args.push_back(com->get_display_name());
+    // A parent may have matched the whole token. Leave it intact if this app is full.
+    App *com{nullptr};
+    if(!_subcommand_max_reached()) {
+        com = _find_subcommand(args.back(), true, true);
+        if(com == nullptr) {
+            auto dotloc = args.back().find_first_of('.');
+            if(dotloc != std::string::npos) {
+                com = _find_subcommand(args.back().substr(0, dotloc), true, true);
+                if(com != nullptr) {
+                    args.back() = args.back().substr(dotloc + 1);
+                    args.push_back(com->get_display_name());
+                }
             }
         }
     }
@@ -2315,8 +2312,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
         if(dotloc != std::string::npos && dotloc < arg_name.size() - 1) {
             // using dot notation is equivalent to single argument subcommand
             auto *sub = _find_subcommand(arg_name.substr(0, dotloc), true, false);
-            if(sub != nullptr && require_subcommand_max_ != 0 &&
-               parsed_subcommands_.size() >= require_subcommand_max_ &&
+            if(sub != nullptr && _subcommand_max_reached() &&
                std::find(parsed_subcommands_.begin(), parsed_subcommands_.end(), sub) == parsed_subcommands_.end()) {
                 // the maximum number of subcommands is reached, so a new one cannot be started
                 sub = nullptr;
