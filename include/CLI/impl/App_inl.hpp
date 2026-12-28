@@ -2261,6 +2261,9 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
         throw HorribleError("parsing got called with invalid option! You should not see this");
     }
 
+    // An explicit empty value (--name=) must not consume the next argument.
+    const bool empty_long_value = current_type == detail::Classifier::LONG && value.empty() && current.back() == '=';
+
     auto op_ptr =
         std::find_if(std::begin(options_), std::end(options_), [&arg_name, current_type](const Option_p &opt) {
             if(current_type == detail::Classifier::LONG)
@@ -2324,10 +2327,11 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
                 // original prefix style ('--', '-', or windows '/')
                 std::size_t pushed = 1;
                 if(arg_name.size() > 1) {
-                    args.push_back("--" + arg_name + (value.empty() ? std::string{} : "=" + value));
+                    args.push_back("--" + arg_name +
+                                   (value.empty() && !empty_long_value ? std::string{} : "=" + value));
                     current_type = detail::Classifier::LONG;
                 } else {
-                    if(!value.empty()) {
+                    if(!value.empty() || empty_long_value) {
                         // '=' not allowed in short form arguments, so pass the value as a separate argument
                         args.push_back(value);
                         ++pushed;
@@ -2423,7 +2427,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
         auto res = op->get_flag_value(arg_name, value);
         op->add_result(res);
         parse_order_.push_back(op.get());
-    } else if(!value.empty()) {  // --this=value
+    } else if(!value.empty() || empty_long_value) {  // --this=value
         op->add_result(value, result_count);
         parse_order_.push_back(op.get());
         collected += result_count;

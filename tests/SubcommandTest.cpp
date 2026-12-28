@@ -2438,6 +2438,19 @@ TEST_CASE_METHOD(TApp, "RequireSubcommandMaxNoFallthrough", "[subcom]") {
     CHECK_THROWS_AS(app2.parse(std::vector<std::string>{"sub2", "sub1"}), CLI::ExtrasError);
 }
 
+TEST_CASE_METHOD(TApp, "DotNotationEmptyAttachedString", "[subcom]") {
+    std::string title{"initial"};
+    app.add_subcommand("sub")->add_option("-t,--title", title);
+    args = {"--sub.title="};
+    run();
+    CHECK(title.empty());
+
+    title = "initial";
+    args = {"--sub.t="};
+    run();
+    CHECK(title.empty());
+}
+
 // dot notation must work for windows-style options, not just '--' prefixed long options
 TEST_CASE_METHOD(TApp, "DotNotationSubcommandWindowsStyle", "[subcom]") {
     std::string v1, v2, vbase;
