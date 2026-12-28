@@ -2192,6 +2192,13 @@ App::_find_subcommand(const std::string &subc_name, bool ignore_disabled, bool i
     return bcom;
 }
 
+CLI11_INLINE void App::_record_subcommand(App *sub) {
+    if(!sub->silent_ &&
+       std::find(parsed_subcommands_.begin(), parsed_subcommands_.end(), sub) == parsed_subcommands_.end()) {
+        parsed_subcommands_.push_back(sub);
+    }
+}
+
 CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
     if(_count_remaining_positionals(/* required */ true) > 0) {
         _parse_positional(args, false);
@@ -2211,16 +2218,12 @@ CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
     }
     if(com != nullptr) {
         args.pop_back();
-        if(!com->silent_) {
-            parsed_subcommands_.push_back(com);
-        }
+        _record_subcommand(com);
         com->_parse(args);
         auto *parent_app = com->parent_;
         while(parent_app != this) {
             parent_app->_trigger_pre_parse(args.size());
-            if(!com->silent_) {
-                parent_app->parsed_subcommands_.push_back(com);
-            }
+            parent_app->_record_subcommand(com);
             parent_app = parent_app->parent_;
         }
         return true;
@@ -2347,9 +2350,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
                 }
 
                 if(val) {
-                    if(!sub->silent_) {
-                        parsed_subcommands_.push_back(sub);
-                    }
+                    _record_subcommand(sub);
                     // deal with preparsing
                     increment_parsed();
                     _trigger_pre_parse(args.size());
