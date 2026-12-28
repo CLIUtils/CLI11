@@ -2343,12 +2343,17 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
                 }
 
                 if(val) {
-                    if(!sub->silent_) {
+                    if(!sub->silent_ && std::find(parsed_subcommands_.begin(), parsed_subcommands_.end(), sub) ==
+                                            parsed_subcommands_.end()) {
                         parsed_subcommands_.push_back(sub);
                     }
                     // deal with preparsing
-                    increment_parsed();
-                    _trigger_pre_parse(args.size());
+                    if(sub->parsed_ == 0) {
+                        sub->increment_parsed();
+                    }
+                    if(!sub->pre_parse_called_) {
+                        sub->_trigger_pre_parse(args.size());
+                    }
                     // run the parse complete callback since the subcommand processing is now complete
                     if(sub->parse_complete_callback_) {
                         sub->_process_completion_callbacks(true);
