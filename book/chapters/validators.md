@@ -247,17 +247,15 @@ CLI11_INLINE IPV4Validator::IPV4Validator() : Validator("IPV4") {
             return std::string("Invalid IPV4 address: must have 3 separators");
         }
         auto result = CLI::detail::split(ip_addr, '.');
-        if(result.size() != 4) {
-            return std::string("Invalid IPV4 address: must have four parts (") + ip_addr + ')';
-        }
-        int num = 0;
+        // unsigned, because the signed conversion accepts "true" as 1
+        unsigned int num = 0;
         for(const auto &var : result) {
             using CLI::detail::lexical_cast;
-            bool retval = lexical_cast(var, num);
-            if(!retval) {
+            // lexical_cast strips group separators, which are not valid in an octet
+            if(trim_copy(var).find_first_of(get_group_separators()) != std::string::npos || !lexical_cast(var, num)) {
                 return std::string("Failed parsing number (") + var + ')';
             }
-            if(num < 0 || num > 255) {
+            if(num > 255) {
                 return std::string("Each IP number must be between 0 and 255 ") + var;
             }
         }
