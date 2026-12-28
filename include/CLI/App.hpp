@@ -1238,7 +1238,10 @@ class App {
     /// Internal function to run (App) callback, bottom up
     void run_callback(bool final_mode = false, bool suppress_final_callback = false);
 
-    /// Check to see if a subcommand is valid. Give up immediately if subcommand max has been reached.
+    /// Whether this app has reached its local subcommand limit.
+    CLI11_NODISCARD bool _subcommand_max_reached() const noexcept;
+
+    /// Check for a local subcommand or a match in a parent when fallthrough is enabled.
     CLI11_NODISCARD bool _valid_subcommand(const std::string &current, bool ignore_used = true) const;
 
     /// Selects a Classifier enum based on the type of the current argument

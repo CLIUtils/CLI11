@@ -2446,6 +2446,71 @@ TEST_CASE_METHOD(TApp, "DotNotationSubcommandRecursive2", "[subcom]") {
     CHECK(extras.front() == "sub1.sub2.sub3.bob");
 }
 
+TEST_CASE_METHOD(TApp, "DottedCommandMax", "[subcom]") {
+    app.require_subcommand(1);
+    app.add_subcommand("first");
+    auto *leaf = app.add_subcommand("second")->add_subcommand("leaf");
+
+    args = {"first", "++", "second.leaf"};
+    CHECK_THROWS_AS(run(), CLI::ExtrasError);
+    CHECK(app.remaining(true) == vs_t({"second.leaf"}));
+    CHECK_FALSE(leaf->parsed());
+
+    std::string value;
+    app.add_option("value", value);
+    run();
+    CHECK(value == "second.leaf");
+
+    app.require_subcommand(2);
+    run();
+    CHECK(leaf->parsed());
+}
+
+TEST_CASE_METHOD(TApp, "DottedCommandMaxOptionValue", "[subcom]") {
+    app.require_subcommand(1);
+    app.add_subcommand("first");
+    app.add_subcommand("second")->add_subcommand("leaf");
+    std::vector<std::string> values;
+    app.add_option("--values", values);
+
+    args = {"first", "++", "--values", "one", "second.leaf"};
+    run();
+    CHECK(values == vs_t({"one", "second.leaf"}));
+}
+
+TEST_CASE_METHOD(TApp, "DottedCommandMaxFallthrough", "[subcom]") {
+    auto *scope = app.add_subcommand("scope")->require_subcommand(1);
+    scope->add_subcommand("first");
+    auto *local = scope->add_subcommand("second")->add_subcommand("leaf");
+    auto *outer = app.add_subcommand("second.leaf");
+
+    args = {"scope", "first", "++", "second.leaf"};
+    run();
+    CHECK(outer->parsed());
+    CHECK_FALSE(local->parsed());
+
+    auto *literal = scope->add_subcommand("second.leaf");
+    run();
+    CHECK(outer->parsed());
+    CHECK_FALSE(literal->parsed());
+    CHECK_FALSE(local->parsed());
+
+    scope->subcommand_fallthrough(false);
+    CHECK_THROWS_AS(run(), CLI::ExtrasError);
+}
+
+TEST_CASE_METHOD(TApp, "SubcommandMaxShadowedName", "[subcom]") {
+    auto *scope = app.add_subcommand("scope")->require_subcommand(1);
+    scope->add_subcommand("first");
+    auto *local = scope->add_subcommand("second");
+    auto *outer = app.add_subcommand("second");
+
+    args = {"scope", "first", "second"};
+    run();
+    CHECK(outer->parsed());
+    CHECK_FALSE(local->parsed());
+}
+
 // require_subcommand_max_ must be honored even when subcommand fallthrough is disabled
 TEST_CASE_METHOD(TApp, "RequireSubcommandMaxNoFallthrough", "[subcom]") {
     app.require_subcommand(0, 1);
