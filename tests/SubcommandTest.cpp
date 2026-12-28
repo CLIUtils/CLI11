@@ -2527,3 +2527,79 @@ TEST_CASE_METHOD(TApp, "subcommandEnvironmentName", "[subcom]") {
     CHECK_THROWS_AS(run(), CLI::RequiredError);
     unset_env("SOME_FILE");
 }
+
+// Regression tests for #1529: dotted options must mark the subcommand as parsed,
+// check its requirements, and run its final callback once.
+TEST_CASE_METHOD(TApp, "DotNotationSubcommandCallbackAndParsedState", "[subcom]") {
+    app.require_subcommand(1);
+    auto *sub = app.add_subcommand("sub");
+    std::string value;
+    int cb_count = 0;
+    sub->add_option("--value", value)->required();
+    sub->add_flag("--flag");
+    sub->callback([&cb_count]() { ++cb_count; });
+
+    SECTION("Single dotted option runs callback and marks subcommand parsed") {
+        args = {"--sub.value", "X"};
+        CHECK_NOTHROW(run());
+        CHECK(app.get_subcommands().size() == 1);
+        CHECK(app.got_subcommand(sub));
+        CHECK(sub->parsed());
+        CHECK(sub->count() == 1);
+        CHECK(value == "X");
+        CHECK(cb_count == 1);
+    }
+
+    SECTION("Single dotted option enforces subcommand required options") {
+        args = {"--sub.flag"};
+        CHECK_THROWS_AS(run(), CLI::RequiredError);
+        CHECK(cb_count == 0);
+    }
+}
+
+TEST_CASE_METHOD(TApp, "DotNotationSubcommandMultipleOptionsRunsCallbackOnce", "[subcom]") {
+    auto *sub = app.add_subcommand("sub");
+    std::string first;
+    std::string second;
+    int cb_count = 0;
+    sub->add_option("--first", first);
+    sub->add_option("--second", second);
+    sub->callback([&cb_count]() { ++cb_count; });
+
+    args = {"--sub.first", "1", "--sub.second", "2"};
+    CHECK_NOTHROW(run());
+    CHECK(app.get_subcommands().size() == 1);
+    CHECK(sub->count() == 1);
+    CHECK(first == "1");
+    CHECK(second == "2");
+    CHECK(cb_count == 1);
+}
+
+TEST_CASE_METHOD(TApp, "DotNotationNestedSubcommandCallbackAndRequirements", "[subcom]") {
+    auto *sub = app.add_subcommand("sub");
+    auto *subsub = sub->add_subcommand("subsub");
+    std::string value;
+    int sub_cb = 0;
+    int subsub_cb = 0;
+    sub->callback([&sub_cb]() { ++sub_cb; });
+    subsub->add_option("--value", value)->required();
+    subsub->add_flag("--flag");
+    subsub->callback([&subsub_cb]() { ++subsub_cb; });
+
+    SECTION("Valid nested dotted option") {
+        args = {"--sub.subsub.value", "X"};
+        CHECK_NOTHROW(run());
+        CHECK(sub->count() == 1);
+        CHECK(subsub->count() == 1);
+        CHECK(sub_cb == 1);
+        CHECK(subsub_cb == 1);
+        CHECK(value == "X");
+    }
+
+    SECTION("Missing required option on nested subcommand") {
+        args = {"--sub.subsub.flag"};
+        CHECK_THROWS_AS(run(), CLI::RequiredError);
+        CHECK(sub_cb == 0);
+        CHECK(subsub_cb == 0);
+    }
+}
