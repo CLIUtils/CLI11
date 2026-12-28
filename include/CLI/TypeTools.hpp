@@ -1663,13 +1663,16 @@ template <class AssignTo,
                       detail::enabler> = detail::dummy>
 bool lexical_conversion(std::vector<std::string> strings, AssignTo &output);
 
+/// Check if a container has elements that can take more than two strings, or that contain nested types
+template <typename T> struct has_multi_value_elements {
+    static constexpr bool value{(type_count<T>::value > 2) || (type_count<T>::value > type_count_base<T>::value)};
+};
+
 /// Lexical conversion of a vector types with type_size >2 forward declaration
 template <class AssignTo,
           class ConvertTo,
           enable_if_t<is_mutable_container<AssignTo>::value && is_mutable_container<ConvertTo>::value &&
-                          type_count_base<ConvertTo>::value != 2 &&
-                          ((type_count<ConvertTo>::value > 2) ||
-                           (type_count<ConvertTo>::value > type_count_base<ConvertTo>::value)),
+                          type_count_base<ConvertTo>::value != 2 && has_multi_value_elements<ConvertTo>::value,
                       detail::enabler> = detail::dummy>
 bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &output);
 
@@ -1817,9 +1820,7 @@ bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &outpu
 template <class AssignTo,
           class ConvertTo,
           enable_if_t<is_mutable_container<AssignTo>::value && is_mutable_container<ConvertTo>::value &&
-                          type_count_base<ConvertTo>::value != 2 &&
-                          ((type_count<ConvertTo>::value > 2) ||
-                           (type_count<ConvertTo>::value > type_count_base<ConvertTo>::value)),
+                          type_count_base<ConvertTo>::value != 2 && has_multi_value_elements<ConvertTo>::value,
                       detail::enabler>>
 bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &output) {
     bool retval = true;
