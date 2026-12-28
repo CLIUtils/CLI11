@@ -272,6 +272,12 @@ TEST_CASE("StringTools: flagValues", "[helpers]") {
     CHECK(-1 == CLI::detail::to_flag_value("false"));
     CHECK(1 == CLI::detail::to_flag_value("YES"));
     errno = 0;
+    CLI::detail::to_flag_value("");
+    CHECK(errno == EINVAL);
+    bool bool_value{true};
+    CHECK_FALSE(CLI::detail::lexical_cast("", bool_value));
+    CHECK(bool_value);
+    errno = 0;
     CLI::detail::to_flag_value("frog");
     CHECK(errno == EINVAL);
     errno = 0;

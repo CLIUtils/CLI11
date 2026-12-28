@@ -29,6 +29,10 @@ namespace CLI {
 namespace detail {
 
 CLI11_INLINE std::int64_t to_flag_value(std::string val) noexcept {
+    if(val.empty()) {
+        errno = EINVAL;
+        return -1;
+    }
     static const std::string trueString("true");
     static const std::string falseString("false");
     if(val == trueString) {
