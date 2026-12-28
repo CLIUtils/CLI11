@@ -12,8 +12,11 @@
 
 #include "catch.hpp"
 #include <fstream>
+#include <initializer_list>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <utility>
 
 class SimpleFormatter : public CLI::FormatterBase {
   public:
@@ -355,6 +358,77 @@ TEST_CASE("Formatter: LongOptionAlignment", "[formatter]") {
 
     CHECK_THAT(help, Contains("\n  -h, --help                  Print"));
     CHECK_THAT(help, Contains("\n      --opt INT               Something"));
+}
+
+namespace {
+std::string strip_help_colors(std::string text) {
+    for(const char *code : {"\033[0m", "\033[1;31m", "\033[1;32m", "\033[1;33m", "\033[1;36m", "\033[2m"}) {
+        text = CLI::detail::find_and_replace(std::move(text), code, "");
+    }
+    return text;
+}
+}  // namespace
+
+TEST_CASE("Formatter: Color preserves help layout", "[formatter]") {
+    CLI::App app{"My prog"};
+    auto formatter = app.get_formatter();
+    formatter->label("POSITIONALS", "Arguments");
+    formatter->label("REQUIRED", "MANDATORY");
+    formatter->right_column_width(30);
+
+    int value{0};
+    app.add_option("input", value, "Positional argument description")->required();
+    app.add_option("-x", value, "Short-only option description")->default_str("12");
+    app.add_flag("-a,-b,-c,--all", "A long description that wraps onto a second line");
+    app.add_flag("--long-only", "Long-only option description");
+    auto *sub = app.add_subcommand("run", "Run the command");
+    sub->alias("r")->required();
+    sub->add_flag("--inside", "Flag in the subcommand");
+
+    CHECK_FALSE(formatter->is_color_enabled());
+    for(std::size_t width : {0U, 12U, 30U, 64U}) {
+        INFO("Column width: " << width);
+        formatter->column_width(width);
+        const auto plain = app.help();
+        const auto plain_all = app.help("", CLI::AppFormatMode::All);
+        CHECK(plain.find('\033') == std::string::npos);
+
+        formatter->enable_color();
+        CHECK(formatter->is_color_enabled());
+        const auto colored = app.help();
+        const auto colored_all = app.help("", CLI::AppFormatMode::All);
+        CHECK_THAT(colored, Contains("\033[1;33mArguments\033[0m:"));
+        CHECK_THAT(colored, Contains("\033[1;36minput\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;32m-a, -b, -c\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;36m--all\033[0m"));
+        CHECK_THAT(colored, Contains("\033[2m12\033[0m"));
+        CHECK_THAT(colored, Contains("\033[1;31mMANDATORY\033[0m"));
+        CHECK_THAT(colored_all, Contains("\033[1;36m--inside\033[0m"));
+        CHECK(strip_help_colors(colored) == plain);
+        CHECK(strip_help_colors(colored_all) == plain_all);
+
+        formatter->enable_color(false);
+        CHECK(app.help() == plain);
+    }
+}
+
+TEST_CASE("Formatter: Colored help from App::exit", "[formatter]") {
+    CLI::App app{"My prog"};
+    app.get_formatter()->enable_color();
+    CHECK_THROWS_AS(app.parse("--help"), CLI::CallForHelp);
+    std::ostringstream out;
+    CHECK(app.exit(CLI::CallForHelp{}, out) == 0);
+    CHECK_THAT(out.str(), Contains("\033[1;36m--help\033[0m"));
+}
+
+TEST_CASE("Formatter: Color preserves other escape sequences", "[formatter]") {
+    CLI::App app{"My prog"};
+    const auto *escape = GENERATE("\033[2K", "\033[42");
+    app.add_flag("--custom", "An option with custom text")->option_text(escape);
+
+    const auto plain = app.help();
+    app.get_formatter()->enable_color();
+    CHECK(strip_help_colors(app.help()) == plain);
 }
 
 TEST_CASE("Formatter: HiddenPositionalUsage", "[formatter]") {
