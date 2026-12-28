@@ -247,6 +247,13 @@ message as a `std::string`; an empty string means the value passed. A `check`
 function receives the value by `const` reference, while a `transform` function
 may modify it.
 
+When validation depends on multiple values, bind the positional arguments to a
+vector and validate the complete vector in an app callback. For example, an
+alternating key/value list can check that each key is known and that its value
+is allowed for that key. Throw `CLI::ValidationError` to report an invalid pair.
+The [key/value validation example](../../examples/key_value_validation.cpp) also
+handles an incomplete final pair.
+
 ### Multi Option policy
 
 The Multi option policy can be used to instruct CLI11 what to do when an option
