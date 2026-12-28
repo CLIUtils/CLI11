@@ -6,6 +6,10 @@
 
 - Reject non-numeric IPv4 octets in `CLI::ValidIPV4`, such as `true.0.0.1` and
   `2,55.0.0.1`, which were accepted through integer conversion quirks.
+- Reject empty boolean values in `lexical_cast`/`to_flag_value` instead of
+  converting them to `false`, matching the other numeric conversions.
+- Skip empty values with `MultiOptionPolicy::Sum` instead of joining the values
+  as strings.
 - Fix an out-of-bounds read when an empty string is parsed as a complex number
   (for example by `CLI::TypeValidator`).
 - Reject NaN values from numeric bound validator (`CLI::Bound`). `CLI::Bound`

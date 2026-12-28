@@ -29,6 +29,10 @@ namespace CLI {
 namespace detail {
 
 CLI11_INLINE std::int64_t to_flag_value(std::string val) noexcept {
+    if(val.empty()) {
+        errno = EINVAL;
+        return -1;
+    }
     static const std::string trueString("true");
     static const std::string falseString("false");
     if(val == trueString) {
@@ -81,6 +85,9 @@ CLI11_INLINE std::string sum_string_vector(const std::vector<std::string> &value
     std::int64_t ival{0};
     bool int_sum{true};
     for(const auto &arg : values) {
+        if(arg.empty()) {
+            continue;
+        }
         std::int64_t tv{0};
         if(!integral_conversion(arg, tv)) {
             int_sum = false;
@@ -102,6 +109,9 @@ CLI11_INLINE std::string sum_string_vector(const std::vector<std::string> &value
     bool fail{false};
     std::string output;
     for(const auto &arg : values) {
+        if(arg.empty()) {
+            continue;
+        }
         double tv{0.0};
         auto comp = lexical_cast(arg, tv);
         if(!comp) {

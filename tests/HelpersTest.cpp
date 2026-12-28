@@ -272,6 +272,12 @@ TEST_CASE("StringTools: flagValues", "[helpers]") {
     CHECK(-1 == CLI::detail::to_flag_value("false"));
     CHECK(1 == CLI::detail::to_flag_value("YES"));
     errno = 0;
+    CLI::detail::to_flag_value("");
+    CHECK(errno == EINVAL);
+    bool bool_value{true};
+    CHECK_FALSE(CLI::detail::lexical_cast("", bool_value));
+    CHECK(bool_value);
+    errno = 0;
     CLI::detail::to_flag_value("frog");
     CHECK(errno == EINVAL);
     errno = 0;
@@ -1679,6 +1685,16 @@ TEST_CASE("Types: SumStringVector", "[helpers]") {
 
     std::vector<std::string> underflow = {"-9223372036854775807", "-2"};
     CHECK(CLI::detail::sum_string_vector(underflow) == "-9.223372036854776e+18");
+
+    // empty values do not contribute to the sum
+    std::vector<std::string> with_empty = {"1", "", "2"};
+    CHECK(CLI::detail::sum_string_vector(with_empty) == "3");
+
+    std::vector<std::string> floats_with_empty = {"1.5", "", "2"};
+    CHECK(CLI::detail::sum_string_vector(floats_with_empty) == "3.5");
+
+    std::vector<std::string> all_empty = {"", ""};
+    CHECK(CLI::detail::sum_string_vector(all_empty) == "0");
 }
 
 static_assert(!CLI::detail::is_tuple_like<std::vector<double>>::value, "vector should not be like a tuple");
