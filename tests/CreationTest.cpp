@@ -103,6 +103,18 @@ TEST_CASE_METHOD(TApp, "matchPositional2", "[creation]") {
     CHECK_THROWS_AS(app.add_option("firstoption"), CLI::OptionAlreadyAdded);
 }
 
+// Issue #1538: the result must not depend on the order in which the options are added
+TEST_CASE_METHOD(TApp, "positionalNameWithLongNameNoConflict", "[creation]") {
+    SECTION("positional name first") {
+        app.add_option("--bar,foo");
+        CHECK_NOTHROW(app.add_option("--foo"));
+    }
+    SECTION("long name first") {
+        app.add_option("--foo");
+        CHECK_NOTHROW(app.add_option("--bar,foo"));
+    }
+}
+
 TEST_CASE_METHOD(TApp, "matchPositionalInOptionGroup1", "[creation]") {
 
     auto *g1 = app.add_option_group("group_b");
