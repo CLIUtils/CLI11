@@ -476,13 +476,14 @@ Before parsing, you can set the following options:
   `->allow_extra_args(false)` if only the delimited argument must be taken, so
   `--opt 1,2,3 pos` gives `pos` to a positional instead of to `--opt`.
 - `->description(str)`: Set/change the description.
-- `->multi_option_policy(CLI::MultiOptionPolicy::Throw)`: Set the multi-option
-  policy. Shortcuts available: `->take_last()`, `->take_first()`,`->take_all()`,
-  and `->join()`. This will only affect options expecting 1 argument or bool
-  flags (which do not inherit their default but always start with a specific
-  policy). `->join(delim)` can also be used to join with a specific delimiter.
-  This equivalent to calling `->delimiter(delim)` and `->join()`. Valid values
-  are `CLI::MultiOptionPolicy::Throw`, `CLI::MultiOptionPolicy::TakeLast`,
+- `->multi_option_policy(CLI::MultiOptionPolicy::Throw)`: Set how CLI11 handles
+  multiple values collected for an option. Shortcuts include `->take_last()`,
+  `->take_first()`, `->take_all()`, and `->join()`. If an option accepts up to N
+  values and receives more, `->take_first()` keeps the first N values and
+  `->take_last()` keeps the last N. Boolean flags default to `TakeLast`
+  regardless of the app default. `->join(delim)` is equivalent to
+  `->delimiter(delim)->join()`. Valid values are
+  `CLI::MultiOptionPolicy::Throw`, `CLI::MultiOptionPolicy::TakeLast`,
   `CLI::MultiOptionPolicy::TakeFirst`, `CLI::MultiOptionPolicy::Join`,
   `CLI::MultiOptionPolicy::TakeAll`, `CLI::MultiOptionPolicy::Sum`, and
   `CLI::MultiOptionPolicy::Reverse`.
@@ -926,10 +927,10 @@ not used in performance critical code:
   MultiOptionPolicy and converts them just like the `add_option_function` with a
   variable.
 - `Value=opt->as<type>()`: Returns the result or default value directly as the
-  specified type if possible, can be vector to return all results, and a
-  non-vector to get the result according to the MultiOptionPolicy in place. If
-  it is expected that the results will be needed as a vector, it is suggested
-  that `->expected(CLI::detail::expected_max_vector_size)` or
+  specified type if possible. The multi-option policy also applies when the
+  requested type is a vector. Use `->results()` for the full list of unconverted
+  values. If it is expected that the results will be needed as a vector, it is
+  suggested that `->expected(CLI::detail::expected_max_vector_size)` or
   `allow_extra_args()` be used on the option to inform CLI11 that vector args
   are expected and allowed.
 
