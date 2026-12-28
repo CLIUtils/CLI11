@@ -449,7 +449,7 @@ template <typename T,
                           !is_ostreamable<T>::value && is_tuple_like<T>::value && type_count_base<T>::value == 1,
                       detail::enabler>>
 inline std::string to_string(T &&value) {
-    return to_string(std::get<0>(value));
+    return std::string(to_string(std::get<0>(value)));
 }
 
 /// Print tuple value string for tuples of size > 1
@@ -515,8 +515,8 @@ std::string value_string(const T &value) {
 /// for other types just use the regular to_string function
 template <typename T,
           enable_if_t<!std::is_enum<T>::value && !std::is_arithmetic<T>::value, detail::enabler> = detail::dummy>
-auto value_string(const T &value) -> decltype(to_string(value)) {
-    return to_string(value);
+std::string value_string(const T &value) {
+    return std::string(to_string(value));
 }
 
 /// template to get the underlying value type if it exists or use a default

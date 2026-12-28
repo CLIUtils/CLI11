@@ -11,6 +11,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <istream>
 #include <map>
 #include <memory>
 #include <string>
@@ -208,20 +209,39 @@ TEST_CASE_METHOD(TApp, "streamTransformCheck", "[transform]") {
 }
 
 #if defined(CLI11_HAS_STRING_VIEW)
-namespace string_view_enum {
+namespace string_view_adl {
 enum class Level { High, Low };
 
-std::string_view to_string(Level level) { return level == Level::High ? "high" : "low"; }
-}  // namespace string_view_enum
+inline std::string_view to_string(Level level) { return level == Level::High ? "high" : "low"; }
+
+struct Count {
+    int value{0};
+};
+
+inline std::string_view to_string(const Count &count) { return count.value == 7 ? "7" : "0"; }
+
+inline std::istream &operator>>(std::istream &in, Count &count) { return in >> count.value; }
+}  // namespace string_view_adl
 
 TEST_CASE_METHOD(TApp, "StringViewEnumTransform", "[transform]") {
-    auto level = string_view_enum::Level::Low;
-    std::map<std::string, string_view_enum::Level> levels{{"high", string_view_enum::Level::High},
-                                                          {"low", string_view_enum::Level::Low}};
-    app.add_option("--level", level)->transform(CLI::CheckedTransformer(levels));
+    auto level = string_view_adl::Level::Low;
+    std::map<std::string, string_view_adl::Level> levels{{"high", string_view_adl::Level::High},
+                                                         {"low", string_view_adl::Level::Low}};
+    auto *opt = app.add_option("--level", level)->capture_default_str();
+    CHECK(opt->get_default_str() == "low");
+    opt->transform(CLI::CheckedTransformer(levels));
     args = {"--level", "high"};
     run();
-    CHECK(level == string_view_enum::Level::High);
+    CHECK(level == string_view_adl::Level::High);
+}
+
+TEST_CASE_METHOD(TApp, "StringViewClassDefaultVal", "[transform]") {
+    string_view_adl::Count count;
+    string_view_adl::Count default_count;
+    default_count.value = 7;
+    auto *opt = app.add_option("--count", count)->default_val(default_count);
+    CHECK(opt->get_default_str() == "7");
+    CHECK(count.value == 7);
 }
 
 TEST_CASE_METHOD(TApp, "StringViewTransformFn", "[transform]") {
