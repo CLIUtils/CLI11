@@ -2940,6 +2940,27 @@ TEST_CASE_METHOD(TApp, "IniFlagNumbers", "[config]") {
     CHECK(boo);
 }
 
+TEST_CASE_METHOD(TApp, "IniFlagUnsignedNegative", "[config]") {
+    TempFile tmpini{"TestIniTmp.ini"};
+
+    unsigned int count{5};
+    app.add_flag("--count,!--ncount", count);
+    app.set_config("--config", tmpini);
+
+    {
+        std::ofstream out{tmpini};
+        out << "ncount=true" << '\n';
+    }
+    run();
+    CHECK(count == 0U);
+
+    {
+        std::ofstream out{tmpini};
+        out << "count=-5" << '\n';
+    }
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+}
+
 TEST_CASE_METHOD(TApp, "IniFlagDual", "[config]") {
 
     TempFile tmpini{"TestIniTmp.ini"};

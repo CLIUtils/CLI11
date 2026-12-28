@@ -651,6 +651,17 @@ CLI11_INLINE void Option::_validate_results(results_t &res) const {
     }
 }
 
+CLI11_NODISCARD CLI11_INLINE bool Option::_is_negated_flag(const results_t &res) const {
+    if(!flag_like_ || res.size() != 1) {
+        return false;
+    }
+    auto is_negative = [](const std::string &val) { return detail::trim_copy(val).compare(0, 1, "-") == 0; };
+    if(res[0] != "false" && !is_negative(res[0])) {
+        return false;
+    }
+    return std::none_of(results_.begin(), results_.end(), is_negative);
+}
+
 CLI11_INLINE void Option::_reduce_results(results_t &out, const results_t &original) const {
 
     // max num items expected or length of vector, always at least 1

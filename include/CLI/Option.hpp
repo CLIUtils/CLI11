@@ -705,12 +705,12 @@ class Option : public OptionBase<Option> {
         if(current_option_state_ >= option_state::reduced || (results_.size() == 1 && validators_.empty())) {
             const results_t &res = (proc_results_.empty()) ? results_ : proc_results_;
             if(!res.empty()) {
-                retval = detail::lexical_conversion<T, T>(res, output);
+                retval = _convert_results(res, output);
             } else {
                 results_t res2;
                 res2.emplace_back();
                 proc_results_ = std::move(res2);
-                retval = detail::lexical_conversion<T, T>(proc_results_, output);
+                retval = _convert_results(proc_results_, output);
             }
 
         } else {
@@ -733,7 +733,7 @@ class Option : public OptionBase<Option> {
             }
             // store the results in a stable location if the output is a view
             proc_results_ = std::move(res);
-            retval = detail::lexical_conversion<T, T>(proc_results_, output);
+            retval = _convert_results(proc_results_, output);
         }
         if(!retval) {
             throw ConversionError(get_name(), results_);
@@ -838,6 +838,33 @@ class Option : public OptionBase<Option> {
 
     /// Add a single result to the result set, taking into account delimiters
     int _add_result(std::string &&result, std::vector<std::string> &res) const;
+
+    /// Check if the reduced results of a flag are negative only because of negated flags, not an explicit number
+    CLI11_NODISCARD bool _is_negated_flag(const results_t &res) const;
+
+    /// An unsigned count cannot go below zero, so negated flags give 0. Returns true if output was set.
+    template <typename T,
+              enable_if_t<std::is_integral<T>::value && std::is_unsigned<T>::value && (sizeof(T) > 1U),
+                          detail::enabler> = detail::dummy>
+    bool _clamp_negated_flag(const results_t &res, T &output) const {
+        if(!_is_negated_flag(res)) {
+            return false;
+        }
+        output = 0;
+        return true;
+    }
+
+    template <typename T,
+              enable_if_t<!std::is_integral<T>::value || !std::is_unsigned<T>::value || (sizeof(T) <= 1U),
+                          detail::enabler> = detail::dummy>
+    bool _clamp_negated_flag(const results_t & /*res*/, T & /*output*/) const {
+        return false;
+    }
+
+    /// Convert the reduced results to the requested type
+    template <typename T> bool _convert_results(const results_t &res, T &output) const {
+        return _clamp_negated_flag(res, output) || detail::lexical_conversion<T, T>(res, output);
+    }
 };
 
 // [CLI11:option_hpp:end]

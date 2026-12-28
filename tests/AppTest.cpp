@@ -290,6 +290,36 @@ TEST_CASE_METHOD(TApp, "FlagNegationUnsigned", "[app]") {
     CHECK(ref == 1U);
 }
 
+TEST_CASE_METHOD(TApp, "FlagNegationUnsignedExplicitNegative", "[app]") {
+    unsigned int ref{5};
+    app.add_flag("-c,--count,!--ncount", ref);
+    args = {"--count=-5"};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+
+    args = {"--ncount", "--count=-5"};
+    CHECK_THROWS_AS(run(), CLI::ConversionError);
+
+    args = {"-c", "-c", "--count=-1"};
+    run();
+    CHECK(ref == 1U);
+}
+
+TEST_CASE_METHOD(TApp, "FlagNegationUnsignedAs", "[app]") {
+    unsigned int ref{5};
+    auto *bound = app.add_flag("-c,--count,!--ncount", ref);
+    auto *unbound = app.add_flag("-u,--unbound,!--nunbound");
+    args = {"--ncount", "--nunbound"};
+    run();
+    CHECK(ref == 0U);
+    CHECK(bound->as<unsigned int>() == 0U);
+    CHECK(bound->as<int>() == -1);
+    CHECK(unbound->as<unsigned int>() == 0U);
+
+    args = {"--unbound=-5"};
+    run();
+    CHECK_THROWS_AS(unbound->as<unsigned int>(), CLI::ConversionError);
+}
+
 TEST_CASE_METHOD(TApp, "OneString", "[app]") {
     std::string str;
     app.add_option("-s,--string", str);
