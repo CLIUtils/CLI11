@@ -222,8 +222,8 @@ that to add option modifiers. A full listing of the option modifiers:
 | `->allow_extra_args()`                                  | Allow extra argument values to be included when an option is passed. Enabled by default for vector options. Use `->allow_extra_args(false)` to take only the argument values the type requires, which keeps the arguments that follow available for positionals.                                                                                                                                                                                          |
 | `->disable_flag_override()`                             | specify that flag options cannot be overridden on the command line use `=<newval>`                                                                                                                                                                                                                                                                                                                                                                        |
 | `->delimiter('<CH>')`                                   | specify a character that can be used to separate elements in a command line argument, default is `<none>`, common values are ',', and ';'. A delimiter does not limit the option to a single argument; combine it with `->allow_extra_args(false)` for that.                                                                                                                                                                                              |
-| `->multi_option_policy( CLI::MultiOptionPolicy::Throw)` | Sets the policy for handling multiple arguments if the option was received on the command line several times. `Throw`ing an error is the default, but `TakeLast`, `TakeFirst`, `TakeAll`, `Join`, `Reverse`, and `Sum` are also available. See the next four lines for shortcuts to set this more easily.                                                                                                                                                 |
-| `->take_last()`                                         | Only use the last option if passed several times. This is always true by default for bool options, regardless of the app default, but can be set to false explicitly with `->multi_option_policy()`.                                                                                                                                                                                                                                                      |
+| `->multi_option_policy( CLI::MultiOptionPolicy::Throw)` | Sets how CLI11 handles multiple values collected for an option. The default is `Throw`, but `TakeLast`, `TakeFirst`, `TakeAll`, `Join`, `Reverse`, and `Sum` are also available. See the next four lines for shortcuts to set this more easily.                                                                                                                                                                                                           |
+| `->take_last()`                                         | Keeps the last value for a single-value option. For an option with a limit of N values, keeps the last N if more are supplied. Boolean flags default to this policy regardless of the app default.                                                                                                                                                                                                                                                        |
 | `->take_first()`                                        | sets `->multi_option_policy(CLI::MultiOptionPolicy::TakeFirst)`                                                                                                                                                                                                                                                                                                                                                                                           |
 | `->take_all()`                                          | sets `->multi_option_policy(CLI::MultiOptionPolicy::TakeAll)`                                                                                                                                                                                                                                                                                                                                                                                             |
 | `->join()`                                              | sets `->multi_option_policy(CLI::MultiOptionPolicy::Join)`, which uses newlines or the specified delimiter to join all arguments into a single string output.                                                                                                                                                                                                                                                                                             |
@@ -249,12 +249,12 @@ may modify it.
 
 ### Multi Option policy
 
-The Multi option policy can be used to instruct CLI11 what to do when an option
-is called multiple times and how to return those values in a meaningful way.
-There are several options can be set through the
-`->multi_option_policy( CLI::MultiOptionPolicy::Throw)` option modifier.
-`Throw`ing an error is the default, but `TakeLast`, `TakeFirst`, `TakeAll`,
-`Join`, `Reverse`, and `Sum`
+The multi-option policy controls how CLI11 processes values collected for an
+option, whether they follow one occurrence or several. For example, consider a
+vector of strings registered with
+`app.add_option("-t,--tag", tags)->expected(1, 2)->take_last()`. The input
+`--tag A B -tC` stores `B` and `C` in `tags`. Without `->expected(1, 2)`,
+`->take_last()` alone keeps all three values for this vector.
 
 | Value     | Description                                                                       |
 | --------- | --------------------------------------------------------------------------------- |
@@ -274,10 +274,11 @@ index 1 will be the last element and 2 second from last and so on.
 
 Each of the option creation mechanisms returns a pointer to the internally
 stored option. If you save that pointer, you can continue to access the option,
-and change setting on it later. The Option object can also be converted to a
-bool to see if it was passed, or `->count()` can be used to see how many times
-the option was passed. Since flags are also options, the same methods work on
-them.
+and change its settings later. The Option object can also be converted to a bool
+to see if it was passed. `->count()` returns the size of the full list from
+`->results()`. In the example above, two occurrences supply three values, so
+`->count()` returns 3 even though `tags` contains only two values. Since flags
+are also options, the same methods work on them.
 
 ```cpp
 CLI::Option* opt = app.add_flag("--opt");
@@ -303,14 +304,15 @@ CLI11_PARSE(app, argc, argv);
 
 std::vector<std::string> raw = opt->results();  // every value, in order
 int value = opt->as<int>();                     // converted, one value
-std::vector<int> values = opt->as<std::vector<int>>();  // converted, all values
+std::vector<int> values = opt->as<std::vector<int>>();  // after applying the policy
 opt->results(value);                            // same as as<int>(), without a copy
 ```
 
-`as<T>()` and `results(T&)` apply the multi option policy for a single value,
-and return everything for a vector type. If you know that the results will be
-needed as a vector, tell CLI11 when you create the option, with
-`->expected(CLI::detail::expected_max_vector_size)` or `->allow_extra_args()`.
+`as<T>()` and `results(T&)` apply the multi-option policy even for vector types.
+To inspect all collected values, use `results()` without an argument. If you
+know that the results will be needed as a vector, tell CLI11 when you create the
+option, with `->expected(CLI::detail::expected_max_vector_size)` or
+`->allow_extra_args()`.
 
 You do not need to keep the pointer. `app["--opt"]` and
 `app.get_option("--opt")` find it again by any of its names:
@@ -350,12 +352,10 @@ be set and inherited:
 - `group`: The group name starts as "Options"
 - `required`: If the option must be given. Defaults to `false`. Is ignored for
   flags.
-- `multi_option_policy`: What to do if several copies of an option are passed
-  and one value is expected. Defaults to `CLI::MultiOptionPolicy::Throw`. This
-  is also used for bool flags, but they always are created with the value
-  `CLI::MultiOptionPolicy::TakeLast` or `CLI::MultiOptionPolicy::Sum` regardless
-  of the default, so that multiple bool flags does not cause an error. But you
-  can override that setting by calling the `multi_option_policy` directly.
+- `multi_option_policy`: How to process multiple values collected for an option.
+  Defaults to `CLI::MultiOptionPolicy::Throw`. Boolean flags start with
+  `CLI::MultiOptionPolicy::TakeLast` regardless of this default. You can
+  override the policy on the flag itself.
 - `ignore_case`: Allow any mixture of cases for the option or flag name
 - `ignore_underscore`: Allow any number of underscores in the option or flag
   name

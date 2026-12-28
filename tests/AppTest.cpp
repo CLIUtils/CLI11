@@ -1125,6 +1125,22 @@ TEST_CASE_METHOD(TApp, "TakeLastOptMultiCheck", "[app]") {
     CHECK(std::vector<int>({2, -3}) == vals);
 }
 
+TEST_CASE_METHOD(TApp, "TakeLastBoundedAliases", "[app]") {
+    std::vector<std::string> tags;
+    const auto *opt = app.add_option("-t,--tag", tags)->expected(1, 2)->take_last();
+
+    args = {"--tag=A", "-tB"};
+    run();
+    CHECK(std::vector<std::string>({"A", "B"}) == tags);
+
+    args = {"--tag", "A", "B", "-tC"};
+    run();
+    CHECK(opt->count() == 3U);
+    CHECK(std::vector<std::string>({"A", "B", "C"}) == opt->results());
+    CHECK(std::vector<std::string>({"B", "C"}) == tags);
+    CHECK(opt->as<std::vector<std::string>>() == tags);
+}
+
 TEST_CASE_METHOD(TApp, "TakeFirstOptMulti", "[app]") {
     std::vector<int> vals;
     app.add_option("--long", vals)->expected(2)->take_first();
