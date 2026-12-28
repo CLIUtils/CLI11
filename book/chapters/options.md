@@ -234,6 +234,7 @@ that to add option modifiers. A full listing of the option modifiers:
 | `->default_str(string)`                                 | set a default string for use in the help and as a default value if no arguments are passed and a value is requested                                                                                                                                                                                                                                                                                                                                       |
 | `->default_function(std::string())`                     | Advanced: Change the function that `capture_default_str()` uses.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `->default_val(value)`                                  | Generate the default string from a value and validate that the value is also valid. For options that assign directly to a value type the value in that type is also updated. Value must be convertible to a string(one of known types or have a stream operator).                                                                                                                                                                                         |
+| `->default_val_deferred(value)`                         | Register a default for processing during parsing only when no command line, config file, or environment input supplies the option. Unlike `default_val`, this does not validate, transform, or assign immediately.                                                                                                                                                                                                                                        |
 | `->capture_default_str()`                               | Store the current value attached and display it in the help string.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `->always_capture_default()`                            | Always run `capture_default_str()` when creating new options. Only useful on an App's `option_defaults`.                                                                                                                                                                                                                                                                                                                                                  |
 | `->run_callback_for_default()`                          | Force the option callback to be executed or the variable set when the `default_val` is used.                                                                                                                                                                                                                                                                                                                                                              |
@@ -573,3 +574,28 @@ does not have a streaming operator but one is detected since it is part of a
 template. For these cases a secondary method `app->add_option_no_stream(...)` is
 provided that bypasses this operation completely and should compile in these
 cases.
+
+### Deferred default values
+
+`default_val()` retains immediate validation and assignment, including when
+called from a parse callback. Use `default_val_deferred()` to opt into
+validation during parsing instead:
+
+```cpp
+int number{7};
+app.add_option("--number", number)
+    ->check(CLI::PositiveNumber)
+    ->default_val_deferred(0);
+// Registration succeeds. Parsing no input rejects 0; --number 3 succeeds.
+CLI11_PARSE(app, argc, argv);
+```
+
+Deferred defaults use the normal transform, validation, reduction, and callback
+pipeline, and each parse starts from the original value. They do not count as
+supplied arguments. Defaults in inactive named subcommands and disabled groups
+are skipped. `run_callback_for_default`, `trigger_on_parse`, and
+`force_callback` retain their callback controls. `default_val`, `default_str`,
+and `capture_default_str` replace a registered deferred default. If a deferred
+default is registered after its processing stage, for example from
+`app.callback`, it is processed on the next parse; it does not retroactively
+change the completed parse.

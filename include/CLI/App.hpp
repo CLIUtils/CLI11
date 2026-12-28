@@ -1235,6 +1235,9 @@ class App {
     /// makes sure parent is set correctly
     void _configure();
 
+    /// Process fallback defaults after collecting command line, config, and environment input
+    void _process_defaults();
+
     /// Internal function to run (App) callback, bottom up
     void run_callback(bool final_mode = false, bool suppress_final_callback = false);
 
@@ -1254,7 +1257,7 @@ class App {
     bool _process_config_file(const std::string &config_file, bool throw_error);
 
     /// Get envname options if not yet passed. Runs on *all* subcommands.
-    void _process_env();
+    void _process_env(bool deferred_only = false);
 
     /// Process callbacks. Runs on *all* subcommands.
     void _process_callbacks(CallbackPriority priority);

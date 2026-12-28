@@ -1293,6 +1293,28 @@ CLI11_INLINE void App::_configure() {
     }
 }
 
+CLI11_INLINE void App::_process_defaults() {
+    const bool unused_immediate_group =
+        name_.empty() && parent_ != nullptr && parse_complete_callback_ && count_all() == 0;
+    for(const Option_p &opt : options_) {
+        // First-priority callbacks may have been deferred until input sources were resolved.
+        const bool deferred_callback = opt->default_val_deferred_ &&
+                                       opt->get_callback_priority() < CallbackPriority::PreRequirementsCheckPreHelp &&
+                                       (*opt);
+        const bool fallback_default =
+            opt->empty() && opt->default_val_deferred_ && (!opt->force_callback_ || unused_immediate_group);
+        if(!opt->get_callback_run() && (deferred_callback || fallback_default)) {
+            opt->run_callback();
+        }
+    }
+    for(const App_p &sub : subcommands_) {
+        if(!sub->disabled_ && (sub->name_.empty() || sub->parsed_ > 0) &&
+           (!sub->parse_complete_callback_ || (sub->name_.empty() && sub->count_all() == 0))) {
+            sub->_process_defaults();
+        }
+    }
+}
+
 CLI11_INLINE void App::run_callback(bool final_mode, bool suppress_final_callback) {
     pre_callback();
     // in the main app if immediate_callback_ is set it runs the main callback before the used subcommands
@@ -1429,9 +1451,9 @@ CLI11_INLINE void App::_process_config_file() {
     }
 }
 
-CLI11_INLINE void App::_process_env() {
+CLI11_INLINE void App::_process_env(bool deferred_only) {
     for(const Option_p &opt : options_) {
-        if(opt->count() == 0 && !opt->envname_.empty()) {
+        if((!deferred_only || opt->default_val_deferred_) && opt->count() == 0 && !opt->envname_.empty()) {
             std::string ename_string = detail::get_environment_value(opt->envname_);
             if(!ename_string.empty()) {
                 std::string result = ename_string;
@@ -1446,7 +1468,7 @@ CLI11_INLINE void App::_process_env() {
     for(App_p &sub : subcommands_) {
         if(sub->get_name().empty() || (sub->count_all() > 0 && !sub->parse_complete_callback_)) {
             // only process environment variables if the callback has actually been triggered already
-            sub->_process_env();
+            sub->_process_env(deferred_only);
         }
     }
 }
@@ -1478,6 +1500,12 @@ CLI11_INLINE void App::_process_callbacks(CallbackPriority priority) {
     for(const Option_p &opt : options_) {
         if(opt->get_callback_priority() == priority) {
             if((*opt) && !opt->get_callback_run()) {
+                // An empty option still needs config/environment input before using its default.
+                const bool inactive = disabled_ || (!name_.empty() && parsed_ == 0);
+                if(opt->default_val_deferred_ && opt->empty() &&
+                   (inactive || priority < CallbackPriority::PreRequirementsCheckPreHelp)) {
+                    continue;
+                }
                 opt->run_callback();
             }
         }
@@ -1567,8 +1595,9 @@ CLI11_INLINE void App::_process_requirements() {
         if(opt->count() != 0) {
             ++used_options;
         }
-        // Required but empty
-        if(opt->get_required() && opt->count() == 0) {
+        // Config-file requirements are checked while loading, including default filenames.
+        if(opt->get_required() && opt->count() == 0 &&
+           !(opt.get() == config_ptr_ && opt->default_val_deferred_ && !opt->get_default_str().empty())) {
             throw RequiredError(opt->get_name());
         }
         // Requires
@@ -1662,6 +1691,7 @@ CLI11_INLINE void App::_process() {
     }
     // callbacks and requirements processing can generate exceptions which should take priority
     // over the config file error if one exists.
+    _process_defaults();
     _process_callbacks(CallbackPriority::PreRequirementsCheckPreHelp);
     _process_help_flags(CallbackPriority::PreRequirementsCheck);
     _process_callbacks(CallbackPriority::PreRequirementsCheck);
@@ -1715,9 +1745,8 @@ CLI11_INLINE void App::_process_completion_callbacks(bool with_help_flags) {
         _process_help_flags(CallbackPriority::First);
     }
     _process_callbacks(CallbackPriority::First);
-    if(with_help_flags) {
-        _process_env();
-    }
+    _process_env(!with_help_flags);
+    _process_defaults();
     _process_callbacks(CallbackPriority::PreRequirementsCheckPreHelp);
     if(with_help_flags) {
         _process_help_flags(CallbackPriority::PreRequirementsCheck);
