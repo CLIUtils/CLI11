@@ -676,6 +676,101 @@ TEST_CASE("THelp: nested_subcommand", "[help]") {
     }
 }
 
+// from https://github.com/CLIUtils/CLI11/issues/1450
+TEST_CASE("THelp: SubcommandHelpWithRequiredPositional", "[help]") {
+    CLI::App app{"CLI11 help bug MRE"};
+
+    auto *subc1 = app.add_subcommand("subc1", "First subcommand");
+
+    int id{};
+    subc1->add_option("ID", id, "Object ID")->required();
+
+    auto *subc2 = subc1->add_subcommand("subc2", "Nested subcommand");
+
+    bool flag{false};
+    subc2->add_flag("--flag", flag, "Example flag");
+
+    try {
+        app.parse("subc1 subc2 --help");
+        CHECK(false);
+    } catch(const CLI::ParseError &e) {
+        std::ostringstream eout;
+        auto res = app.exit(e, eout);
+        std::string help = eout.str();
+        CHECK(res == 0);
+        CHECK_THAT(help, Contains("Nested subcommand"));
+        CHECK_THAT(help, Contains("--flag"));
+    }
+}
+
+TEST_CASE("THelp: HelpLikeValuesWithRequiredPositional", "[help]") {
+    CLI::App app;
+    app.set_help_flag("-h,--help,--usage");
+    app.set_help_all_flag("-A,--all");
+    auto *parent = app.add_subcommand("subc1");
+    std::string id, literal;
+    parent->add_option("ID", id)->required();
+    auto *option = parent->add_option("-l,--literal", literal);
+    auto *child = parent->add_subcommand("subc2");
+    child->add_flag("--flag");
+
+    for(const auto *value : {"--help", "-h", "--usage", "--all", "-A"}) {
+        DYNAMIC_SECTION("The value of --literal is " << value) {
+            const char *argv[] = {"prog", "subc1", "subc2", "--literal", value};
+            REQUIRE_NOTHROW(app.parse(5, argv));
+            CHECK(id == "subc2");
+            CHECK(literal == value);
+            CHECK_FALSE(child->parsed());
+        }
+    }
+
+    SECTION("A required value can follow a group of short options") {
+        parent->add_flag("-v");
+        option->required();
+        const char *argv[] = {"prog", "subc1", "subc2", "-vl", "--help"};
+        REQUIRE_NOTHROW(app.parse(5, argv));
+        CHECK(id == "subc2");
+        CHECK(literal == "--help");
+        CHECK_FALSE(child->parsed());
+    }
+
+    SECTION("An attached value is also data") {
+        const char *argv[] = {"prog", "subc1", "subc2", "--literal=--help"};
+        REQUIRE_NOTHROW(app.parse(4, argv));
+        CHECK(id == "subc2");
+        CHECK(literal == "--help");
+        CHECK_FALSE(child->parsed());
+    }
+
+    SECTION("The positional marker ends option recognition") {
+        std::string tail;
+        parent->add_option("tail", tail);
+        const char *argv[] = {"prog", "subc1", "subc2", "--", "--help"};
+        REQUIRE_NOTHROW(app.parse(5, argv));
+        CHECK(id == "subc2");
+        CHECK(tail == "--help");
+        CHECK_FALSE(child->parsed());
+    }
+
+    SECTION("Child options can precede help") {
+        std::pair<std::string, std::string> pair;
+        child->add_option("--pair", pair);
+        const char *argv[] = {"prog", "subc1", "subc2", "--flag", "--pair", "a", "b", "-h"};
+        REQUIRE_THROWS_AS(app.parse(8, argv), CLI::CallForHelp);
+        CHECK(child->parsed());
+        CHECK_THAT(app.help(), Contains("--flag"));
+    }
+
+    SECTION("Only the second --help requests help") {
+        child->fallthrough();
+        const char *argv[] = {"prog", "subc1", "subc2", "--literal", "--help", "--help"};
+        REQUIRE_THROWS_AS(app.parse(6, argv), CLI::CallForHelp);
+        CHECK(child->parsed());
+        REQUIRE(option->count() == 1);
+        CHECK(option->results().front() == "--help");
+    }
+}
+
 TEST_CASE("THelp: MasterName", "[help]") {
     CLI::App app{"My prog", "MyRealName"};
 

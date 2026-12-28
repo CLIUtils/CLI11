@@ -2192,8 +2192,166 @@ App::_find_subcommand(const std::string &subc_name, bool ignore_disabled, bool i
     return bcom;
 }
 
+CLI11_NODISCARD CLI11_INLINE bool App::_has_help_flag(const std::vector<std::string> &args) const noexcept {
+    if(args.empty()) {
+        return false;
+    }
+
+    auto find_option = [](const App *app, const std::string &opt_name, detail::Classifier type) -> const Option * {
+        std::vector<const App *> pending;
+        for(const App *cur = app; cur != nullptr; cur = cur->parent_) {
+            pending.push_back(cur);
+            while(!pending.empty()) {
+                const App *node = pending.back();
+                pending.pop_back();
+                for(const auto &opt : node->options_) {
+                    bool matched = (type == detail::Classifier::LONG)
+                                       ? opt->check_lname(opt_name)
+                                       : ((type == detail::Classifier::SHORT)
+                                              ? opt->check_sname(opt_name)
+                                              : (opt->check_lname(opt_name) || opt->check_sname(opt_name)));
+                    if(matched) {
+                        return opt.get();
+                    }
+                }
+                for(const auto &subc : node->subcommands_) {
+                    if(subc->name_.empty() && !subc->disabled_) {
+                        pending.push_back(subc.get());
+                    }
+                }
+            }
+        }
+        return nullptr;
+    };
+
+    auto is_help_option = [](const Option *opt, const App *app) noexcept {
+        for(const App *cur = app; cur != nullptr; cur = cur->parent_) {
+            if(opt == cur->help_ptr_ || opt == cur->help_all_ptr_) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    auto skip_required = [](const Option *op, int collected, std::size_t &idx) noexcept {
+        int min_num = (std::min)(op->get_type_size_min(), op->get_items_expected_min());
+        while(min_num > collected && idx > 0) {
+            --idx;
+            ++collected;
+        }
+    };
+
+    const App *active_app = this;
+    std::size_t idx = args.size();
+    std::string arg_name;
+    std::string value;
+    std::string rest;
+
+    while(idx > 0) {
+        const std::string &current = args[--idx];
+        if(current == "--") {
+            return false;
+        }
+        if(current == "++" && !active_app->name_.empty() && active_app->parent_ != nullptr) {
+            active_app = active_app->parent_;
+            continue;
+        }
+        if(const App *subc = active_app->_find_subcommand(current, true, true)) {
+            active_app = subc;
+            continue;
+        }
+        auto dotloc = current.find_first_of('.');
+        if(dotloc != std::string::npos) {
+            const App *subc = active_app->_find_subcommand(current.substr(0, dotloc), true, true);
+            if(subc != nullptr) {
+                std::string tail = current.substr(dotloc + 1);
+                while(!tail.empty()) {
+                    auto next_dot = tail.find_first_of('.');
+                    std::string seg = (next_dot == std::string::npos) ? tail : tail.substr(0, next_dot);
+                    subc = subc->_find_subcommand(seg, true, true);
+                    if(subc == nullptr || next_dot == std::string::npos) {
+                        break;
+                    }
+                    tail = tail.substr(next_dot + 1);
+                }
+                if(subc != nullptr) {
+                    active_app = subc;
+                    continue;
+                }
+            }
+        }
+        if(detail::split_long(current, arg_name, value)) {
+            const Option *op = find_option(active_app, arg_name, detail::Classifier::LONG);
+            if(op != nullptr) {
+                if(is_help_option(op, active_app)) {
+                    return true;
+                }
+                skip_required(op, value.empty() ? 0 : 1, idx);
+            }
+            continue;
+        }
+        if(detail::split_short(current, arg_name, rest)) {
+            if((arg_name[0] >= '0' && arg_name[0] <= '9') ||
+               (arg_name[0] == '.' && !rest.empty() && (rest[0] >= '0' && rest[0] <= '9'))) {
+                if(find_option(active_app, arg_name, detail::Classifier::SHORT) == nullptr) {
+                    continue;
+                }
+            }
+            while(true) {
+                const Option *op = find_option(active_app, arg_name, detail::Classifier::SHORT);
+                if(op == nullptr && active_app->allow_non_standard_options_ && current.size() > 2) {
+                    std::string narg_name;
+                    std::string nvalue;
+                    detail::split_long(std::string{'-'} + current, narg_name, nvalue);
+                    op = find_option(active_app, narg_name, detail::Classifier::SHORT);
+                    if(op != nullptr) {
+                        if(is_help_option(op, active_app)) {
+                            return true;
+                        }
+                        skip_required(op, nvalue.empty() ? 0 : 1, idx);
+                    }
+                    break;
+                }
+                if(op == nullptr) {
+                    break;
+                }
+                if(is_help_option(op, active_app)) {
+                    return true;
+                }
+                if(op->get_items_expected_max() == 0) {
+                    if(rest.empty()) {
+                        break;
+                    }
+                    std::string next_name;
+                    std::string next_rest;
+                    if(!detail::split_short(std::string{'-'} + rest, next_name, next_rest)) {
+                        break;
+                    }
+                    arg_name = std::move(next_name);
+                    rest = std::move(next_rest);
+                    continue;
+                }
+                skip_required(op, rest.empty() ? 0 : 1, idx);
+                break;
+            }
+            continue;
+        }
+        if(active_app->allow_windows_style_options_ && detail::split_windows_style(current, arg_name, value)) {
+            const Option *op = find_option(active_app, arg_name, detail::Classifier::WINDOWS_STYLE);
+            if(op != nullptr) {
+                if(is_help_option(op, active_app)) {
+                    return true;
+                }
+                skip_required(op, value.empty() ? 0 : 1, idx);
+            }
+            continue;
+        }
+    }
+    return false;
+}
+
 CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
-    if(_count_remaining_positionals(/* required */ true) > 0) {
+    if(!_has_help_flag(args) && _count_remaining_positionals(/* required */ true) > 0) {
         _parse_positional(args, false);
         return true;
     }
