@@ -347,6 +347,31 @@ TEST_CASE_METHOD(TApp, "OneStringEqualVersion", "[app]") {
     CHECK("mystring" == str);
 }
 
+TEST_CASE_METHOD(TApp, "EmptyAttachedString", "[app]") {
+    std::string title{"initial"};
+    bool dry_run{false};
+    app.add_option("--title", title);
+    app.add_flag("--dry-run", dry_run);
+
+    SECTION("followed by a flag") {
+        args = {"--title=", "--dry-run"};
+        run();
+        CHECK(title.empty());
+        CHECK(dry_run);
+    }
+    SECTION("last argument") {
+        args = {"--title="};
+        run();
+        CHECK(title.empty());
+    }
+    SECTION("without an equals sign") {
+        args = {"--title", "--dry-run"};
+        run();
+        CHECK(title == "--dry-run");
+        CHECK_FALSE(dry_run);
+    }
+}
+
 TEST_CASE_METHOD(TApp, "OneStringEqualVersionWindowsStyle", "[app]") {
     std::string str;
     app.add_option("-s,--string", str);

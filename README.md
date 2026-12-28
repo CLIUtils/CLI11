@@ -579,6 +579,7 @@ On the command line, options can be given as:
 - `--long_flag=true` (long flag with equals -- to override default value)
 - `--file filename` (space)
 - `--file=filename` (equals)
+- `--file=` (explicit empty string)
 
 If `allow_windows_style_options()` is specified in the application or subcommand
 options can also be given as:
