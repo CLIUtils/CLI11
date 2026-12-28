@@ -232,7 +232,9 @@ CLI11_INLINE bool Option::remove_excludes(Option *opt) {
     if(iterator == std::end(excludes_)) {
         return false;
     }
+    auto *other_opt = *iterator;
     excludes_.erase(iterator);
+    other_opt->remove_excludes(this);
     return true;
 }
 
