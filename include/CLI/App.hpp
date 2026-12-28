@@ -681,11 +681,11 @@ class App {
                      T &flag_result,  ///< A variable holding the flag result
                      std::string flag_description = "") {
 
-        CLI::callback_t fun = [&flag_result](const CLI::results_t &res) {
+        auto *opt = _add_flag_internal(flag_name, CLI::callback_t(), std::move(flag_description));
+        opt->callback_ = [opt, &flag_result](const CLI::results_t &res) {
             using CLI::detail::lexical_cast;
-            return lexical_cast(res[0], flag_result);
+            return opt->_clamp_negated_flag(res, flag_result) || lexical_cast(res[0], flag_result);
         };
-        auto *opt = _add_flag_internal(flag_name, std::move(fun), std::move(flag_description));
         return detail::default_flag_modifiers<T>(opt);
     }
 
