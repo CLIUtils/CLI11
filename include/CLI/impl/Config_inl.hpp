@@ -460,8 +460,11 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
             mlquote =
                 (item.compare(0, 3, multiline_literal_quote) == 0 || item.compare(0, 3, multiline_string_quote) == 0);
             if(!mlquote && comment_pos != std::string::npos) {
-                auto citems = detail::split_up(item, commentChar);
-                item = detail::trim_copy(citems.front());
+                if(!item.empty() && item.front() == aStart) {
+                    item = detail::trim_copy(detail::split_up(item, commentChar).front());
+                } else {
+                    item = detail::trim_copy(detail::strip_value_comment(item, commentChar, aSep));
+                }
             }
             if(mlquote) {
                 // multiline string

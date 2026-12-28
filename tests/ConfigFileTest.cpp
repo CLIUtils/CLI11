@@ -4680,3 +4680,26 @@ TEST_CASE_METHOD(TApp, "CrashTest", "[config]") {
     CHECK(conf_filename.empty());
     CHECK(level == "off");
 }
+
+TEST_CASE_METHOD(TApp, "IniQuotedArrayWithComment", "[config]") {
+
+    TempFile tmpini{"TestIniTmp.ini"};
+    app.config_formatter(std::make_shared<CLI::ConfigINI>());
+    app.set_config("--config", tmpini);
+
+    {
+        std::ofstream out{tmpini};
+        out << "two='a' 'b' ; comment" << '\n';
+        out << "three=a ';' b" << '\n';
+    }
+
+    std::vector<std::string> two;
+    std::vector<std::string> three;
+    app.add_option("--two", two);
+    app.add_option("--three", three);
+
+    run();
+
+    CHECK(two == std::vector<std::string>({"a", "b"}));
+    CHECK(three == std::vector<std::string>({"a", ";", "b"}));
+}
