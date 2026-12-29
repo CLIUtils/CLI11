@@ -1804,6 +1804,31 @@ TEST_CASE_METHOD(TApp, "CallbackFlagsForcedEmptyCount", "[app]") {
     CHECK(value == 0);
 }
 
+TEST_CASE_METHOD(TApp, "CallbackFlagsBooleanStrings", "[app]") {
+    const auto policy =
+        GENERATE(CLI::MultiOptionPolicy::Sum, CLI::MultiOptionPolicy::TakeLast, CLI::MultiOptionPolicy::TakeFirst);
+    std::int64_t value{0};
+    app.add_flag_function("--count,!--no-count", [&value](std::int64_t count) { value = count; })
+        ->multi_option_policy(policy);
+
+    std::int64_t expected{0};
+    SECTION("negated") {
+        args = {"--no-count"};
+        expected = -1;
+    }
+    SECTION("off") {
+        args = {"--count=off"};
+        expected = -1;
+    }
+    SECTION("on") {
+        args = {"--count=on"};
+        expected = 1;
+    }
+
+    run();
+    CHECK(value == expected);
+}
+
 TEST_CASE_METHOD(TApp, "CallbackFlagsCountLimits", "[app]") {
     const auto expected =
         GENERATE((std::numeric_limits<std::int64_t>::min)(), (std::numeric_limits<std::int64_t>::max)());

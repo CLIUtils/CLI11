@@ -460,6 +460,12 @@ App::add_flag_function(std::string flag_name,
         using CLI::detail::lexical_cast;
         std::int64_t flag_count{0};
         auto result = res[0].empty() || lexical_cast(res[0], flag_count);
+        if(!result) {
+            // only the Sum policy converts flag strings such as "false" to a number before this point
+            errno = 0;
+            flag_count = CLI::detail::to_flag_value(res[0]);
+            result = (errno == 0);
+        }
         if(result) {
             function(flag_count);
         }
