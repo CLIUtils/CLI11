@@ -2300,6 +2300,31 @@ TEST_CASE_METHOD(TApp, "DotNotationSubcommand", "[subcom]") {
     auto subs = app.get_subcommands();
     REQUIRE(!subs.empty());
     CHECK(subs.front()->get_name() == "sub2");
+
+    args = {"--sub2.value=val2", "sub1", "sub2"};
+    run();
+    CHECK(app.get_subcommands() == std::vector<CLI::App *>({sub2, sub1}));
+}
+
+TEST_CASE_METHOD(TApp, "DotNotationSubcommandCallbackOrder", "[subcom]") {
+    app.fallthrough();
+    vs_t calls;
+    app.add_subcommand("alpha")->callback([&calls]() { calls.emplace_back("alpha"); });
+    auto *group = app.add_subcommand("group");
+    auto *sub = group->add_subcommand("sub");
+    sub->add_option_function<std::string>("--value", [&calls](const std::string &value) { calls.push_back(value); })
+        ->trigger_on_parse();
+    sub->callback([&calls]() { calls.emplace_back("sub"); });
+    group->callback([&calls]() { calls.emplace_back("group"); });
+
+    SECTION("Select the command before its dotted options") {
+        args = {"group", "sub", "--group.sub.value=one", "alpha", "--group.sub.value=two"};
+    }
+    SECTION("Select the command after a dotted option") {
+        args = {"--group.sub.value=one", "group", "sub", "--group.sub.value=two", "alpha"};
+    }
+    run();
+    CHECK(calls == vs_t({"one", "two", "sub", "group", "alpha"}));
 }
 
 TEST_CASE_METHOD(TApp, "DotNotationSubcommandMax", "[subcom]") {
@@ -2319,6 +2344,13 @@ TEST_CASE_METHOD(TApp, "DotNotationSubcommandMax", "[subcom]") {
 
     args = {"--sub1.value=a", "--sub2.value=b"};
     CHECK_THROWS_AS(run(), CLI::ExtrasError);
+
+    app.require_subcommand(2);
+    args = {"--sub1.value=a", "--sub1.other=b"};
+    CHECK_THROWS_AS(run(), CLI::RequiredError);
+    args.emplace_back("--sub2.value=c");
+    run();
+    CHECK(v2 == "c");
 }
 
 TEST_CASE_METHOD(TApp, "DotNotationSubcommandSingleChar", "[subcom]") {
@@ -2436,6 +2468,19 @@ TEST_CASE_METHOD(TApp, "RequireSubcommandMaxNoFallthrough", "[subcom]") {
     app2.add_subcommand("sub1");
     app2.add_subcommand("sub2");
     CHECK_THROWS_AS(app2.parse(std::vector<std::string>{"sub2", "sub1"}), CLI::ExtrasError);
+}
+
+TEST_CASE_METHOD(TApp, "DotNotationEmptyAttachedString", "[subcom]") {
+    std::string title{"initial"};
+    app.add_subcommand("sub")->add_option("-t,--title", title);
+    args = {"--sub.title="};
+    run();
+    CHECK(title.empty());
+
+    title = "initial";
+    args = {"--sub.t="};
+    run();
+    CHECK(title.empty());
 }
 
 // dot notation must work for windows-style options, not just '--' prefixed long options

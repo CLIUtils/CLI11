@@ -449,7 +449,7 @@ template <typename T,
                           !is_ostreamable<T>::value && is_tuple_like<T>::value && type_count_base<T>::value == 1,
                       detail::enabler>>
 inline std::string to_string(T &&value) {
-    return to_string(std::get<0>(value));
+    return std::string(to_string(std::get<0>(value)));
 }
 
 /// Print tuple value string for tuples of size > 1
@@ -483,8 +483,8 @@ template <typename T1,
           typename T2,
           typename T,
           enable_if_t<std::is_same<T1, T2>::value, detail::enabler> = detail::dummy>
-auto checked_to_string(T &&value) -> decltype(to_string(std::forward<T>(value))) {
-    return to_string(std::forward<T>(value));
+std::string checked_to_string(T &&value) {
+    return std::string(to_string(std::forward<T>(value)));
 }
 
 /// special template overload
@@ -515,8 +515,8 @@ std::string value_string(const T &value) {
 /// for other types just use the regular to_string function
 template <typename T,
           enable_if_t<!std::is_enum<T>::value && !std::is_arithmetic<T>::value, detail::enabler> = detail::dummy>
-auto value_string(const T &value) -> decltype(to_string(value)) {
-    return to_string(value);
+std::string value_string(const T &value) {
+    return std::string(to_string(value));
 }
 
 /// template to get the underlying value type if it exists or use a default
@@ -1663,13 +1663,16 @@ template <class AssignTo,
                       detail::enabler> = detail::dummy>
 bool lexical_conversion(std::vector<std::string> strings, AssignTo &output);
 
+/// Check if a container has elements that can take more than two strings, or that contain nested types
+template <typename T>
+struct has_multi_value_elements
+    : std::integral_constant<bool, (type_count<T>::value > 2) || (type_count<T>::value > type_count_base<T>::value)> {};
+
 /// Lexical conversion of a vector types with type_size >2 forward declaration
 template <class AssignTo,
           class ConvertTo,
           enable_if_t<is_mutable_container<AssignTo>::value && is_mutable_container<ConvertTo>::value &&
-                          type_count_base<ConvertTo>::value != 2 &&
-                          ((type_count<ConvertTo>::value > 2) ||
-                           (type_count<ConvertTo>::value > type_count_base<ConvertTo>::value)),
+                          type_count_base<ConvertTo>::value != 2 && has_multi_value_elements<ConvertTo>::value,
                       detail::enabler> = detail::dummy>
 bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &output);
 
@@ -1817,9 +1820,7 @@ bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &outpu
 template <class AssignTo,
           class ConvertTo,
           enable_if_t<is_mutable_container<AssignTo>::value && is_mutable_container<ConvertTo>::value &&
-                          type_count_base<ConvertTo>::value != 2 &&
-                          ((type_count<ConvertTo>::value > 2) ||
-                           (type_count<ConvertTo>::value > type_count_base<ConvertTo>::value)),
+                          type_count_base<ConvertTo>::value != 2 && has_multi_value_elements<ConvertTo>::value,
                       detail::enabler>>
 bool lexical_conversion(const std::vector<std::string> &strings, AssignTo &output) {
     bool retval = true;

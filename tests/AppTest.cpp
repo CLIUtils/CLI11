@@ -347,6 +347,31 @@ TEST_CASE_METHOD(TApp, "OneStringEqualVersion", "[app]") {
     CHECK("mystring" == str);
 }
 
+TEST_CASE_METHOD(TApp, "EmptyAttachedString", "[app]") {
+    std::string title{"initial"};
+    bool dry_run{false};
+    app.add_option("--title", title);
+    app.add_flag("--dry-run", dry_run);
+
+    SECTION("followed by a flag") {
+        args = {"--title=", "--dry-run"};
+        run();
+        CHECK(title.empty());
+        CHECK(dry_run);
+    }
+    SECTION("last argument") {
+        args = {"--title="};
+        run();
+        CHECK(title.empty());
+    }
+    SECTION("without an equals sign") {
+        args = {"--title", "--dry-run"};
+        run();
+        CHECK(title == "--dry-run");
+        CHECK_FALSE(dry_run);
+    }
+}
+
 TEST_CASE_METHOD(TApp, "OneStringEqualVersionWindowsStyle", "[app]") {
     std::string str;
     app.add_option("-s,--string", str);
@@ -1051,6 +1076,36 @@ TEST_CASE_METHOD(TApp, "ReverseOpt", "[app]") {
     CHECK(val.front() == "string4");
     CHECK(val.back() == "string3");
     CHECK(opt1->get_multi_option_policy() == CLI::MultiOptionPolicy::Reverse);
+}
+
+TEST_CASE_METHOD(TApp, "ReverseOptIndexedValidator", "[app]") {
+    std::vector<int> vals;
+    auto *opt = app.add_option("--val", vals)->multi_option_policy(CLI::MultiOptionPolicy::Reverse);
+    opt->check(CLI::PositiveNumber.application_index(0));
+    opt->check((!CLI::PositiveNumber).application_index(1));
+
+    args = {"--val=5", "--val=-2"};
+    CHECK_THROWS_AS(run(), CLI::ValidationError);
+
+    args = {"--val=-2", "--val=5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<int>({5, -2}));
+
+    opt->expected(1, 2);
+    opt->check(CLI::PositiveNumber.application_index(2));
+    args = {"--val", "-9", "-2", "5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<int>({5, -2}));
+}
+
+TEST_CASE_METHOD(TApp, "ReverseOptIndexedGroups", "[app]") {
+    std::vector<std::vector<int>> vals;
+    auto *opt = app.add_option("--val", vals)->type_size(1, 3)->multi_option_policy(CLI::MultiOptionPolicy::Reverse);
+    opt->check(CLI::PositiveNumber.application_index(0));
+
+    args = {"--val", "-1", "2", "--val", "-3", "-4", "5"};
+    CHECK_NOTHROW(run());
+    CHECK(vals == std::vector<std::vector<int>>({{5, -4, -3}, {2, -1}}));
 }
 
 TEST_CASE_METHOD(TApp, "JoinOpt2", "[app]") {
@@ -2238,6 +2293,40 @@ TEST_CASE_METHOD(TApp, "ExcludesFlags", "[app]") {
     CHECK_THROWS_AS(run(), CLI::ExcludesError);
 
     CHECK_THROWS_AS(opt->excludes(opt), CLI::IncorrectConstruction);
+}
+
+TEST_CASE_METHOD(TApp, "RemoveExcludesFlags", "[app]") {
+    CLI::Option *opt = app.add_flag("-s,--string");
+    CLI::Option *nostr = app.add_flag("--nostr")->excludes(opt);
+
+    args = {"--nostr", "-s"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    args = {"-s", "--nostr"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    CHECK(app.help().find("Excludes:") != std::string::npos);
+
+    CHECK(nostr->remove_excludes(opt));
+    CHECK_FALSE(nostr->remove_excludes(opt));
+
+    args = {"--nostr", "-s"};
+    CHECK_NOTHROW(run());
+
+    args = {"-s", "--nostr"};
+    CHECK_NOTHROW(run());
+
+    CHECK(app.help().find("Excludes:") == std::string::npos);
+    CHECK_FALSE(opt->remove_excludes(nostr));
+
+    // Also verify removing from the opposite option works symmetrically.
+    nostr->excludes(opt);
+    args = {"--nostr", "-s"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+
+    CHECK(opt->remove_excludes(nostr));
+    CHECK_NOTHROW(run());
+    CHECK_FALSE(nostr->remove_excludes(opt));
 }
 
 TEST_CASE_METHOD(TApp, "ExcludesMixedFlags", "[app]") {

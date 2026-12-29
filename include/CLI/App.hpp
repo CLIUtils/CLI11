@@ -1327,6 +1327,9 @@ class App {
     CLI11_NODISCARD App *
     _find_subcommand(const std::string &subc_name, bool ignore_disabled, bool ignore_used) const noexcept;
 
+    /// Record a non-silent subcommand once, in order of first selection.
+    void _record_subcommand(App *sub);
+
     /// Parse a subcommand, modify args and continue
     ///
     /// Unlike the others, this one will always allow fallthrough

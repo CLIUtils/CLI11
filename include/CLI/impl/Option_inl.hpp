@@ -232,7 +232,9 @@ CLI11_INLINE bool Option::remove_excludes(Option *opt) {
     if(iterator == std::end(excludes_)) {
         return false;
     }
+    auto *other_opt = *iterator;
     excludes_.erase(iterator);
+    other_opt->remove_excludes(this);
     return true;
 }
 
@@ -399,7 +401,7 @@ CLI11_NODISCARD CLI11_INLINE const std::string &Option::matching_name(const Opti
         if(other.check_sname(pname_) || other.check_lname(pname_) || pname_ == other.pname_)
             return pname_;
     }
-    if(bothConfigurable && other.snames_.empty() && other.fnames_.empty() && !other.pname_.empty()) {
+    if(bothConfigurable && other.snames_.empty() && other.lnames_.empty() && !other.pname_.empty()) {
         if(check_sname(other.pname_) || check_lname(other.pname_) || (pname_ == other.pname_))
             return other.pname_;
     }
@@ -612,39 +614,35 @@ CLI11_NODISCARD CLI11_INLINE std::string Option::get_type_name() const {
 CLI11_INLINE void Option::_validate_results(results_t &res) const {
     // Run the Validators (can change the string)
     if(!validators_.empty()) {
-        if(type_size_max_ > 1) {  // in this context index refers to the index in the type
-            int index = 0;
-            if(get_items_expected_max() < static_cast<int>(res.size()) &&
-               (multi_option_policy_ == CLI::MultiOptionPolicy::TakeLast ||
-                multi_option_policy_ == CLI::MultiOptionPolicy::Reverse)) {
-                // create a negative index for the earliest ones
-                index = get_items_expected_max() - static_cast<int>(res.size());
-            }
+        const bool reverse = multi_option_policy_ == MultiOptionPolicy::Reverse;
+        int index = 0;
+        if(reverse || multi_option_policy_ == MultiOptionPolicy::TakeLast) {
+            // A negative index keeps discarded values out of indexed validators.
+            const int limit = type_size_max_ > 1 ? get_items_expected_max() : expected_max_;
+            index = (std::min)(0, limit - static_cast<int>(res.size()));
+        }
 
-            for(std::string &result : res) {
-                if(detail::is_separator(result) && type_size_max_ != type_size_min_ && index >= 0) {
-                    index = 0;  // reset index for variable size chunks
+        auto group_end = res.end();
+        for(auto it = res.begin(); it != res.end(); ++it) {
+            if(type_size_max_ > 1 && type_size_max_ != type_size_min_ && index >= 0) {
+                if(detail::is_separator(*it)) {
+                    index = 0;
                     continue;
                 }
-                auto err_msg = _validate(result, (index >= 0) ? (index % type_size_max_) : index);
-                if(!err_msg.empty())
-                    throw ValidationError(get_name(), err_msg);
-                ++index;
+                if(reverse && index == 0) {
+                    group_end = std::find_if(it, res.end(), detail::is_separator);
+                }
             }
-        } else {
-            int index = 0;
-            if(expected_max_ < static_cast<int>(res.size()) &&
-               (multi_option_policy_ == CLI::MultiOptionPolicy::TakeLast ||
-                multi_option_policy_ == CLI::MultiOptionPolicy::Reverse)) {
-                // create a negative index for the earliest ones
-                index = expected_max_ - static_cast<int>(res.size());
+
+            // Keep callbacks in input order, but index the values as they appear after reduction.
+            int position = reverse && index >= 0 ? static_cast<int>(group_end - it) - 1 : index;
+            if(type_size_max_ > 1 && position >= 0) {
+                position %= type_size_max_;
             }
-            for(std::string &result : res) {
-                auto err_msg = _validate(result, index);
-                ++index;
-                if(!err_msg.empty())
-                    throw ValidationError(get_name(), err_msg);
-            }
+            auto err_msg = _validate(*it, position);
+            if(!err_msg.empty())
+                throw ValidationError(get_name(), err_msg);
+            ++index;
         }
     }
 }
