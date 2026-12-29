@@ -206,15 +206,56 @@ class FileError : public ParseError {
 class ConversionError : public ParseError {
     CLI11_ERROR_DEF(ParseError, ConversionError)
     CLI11_ERROR_SIMPLE(ConversionError)
+
+  public:
+    /// Identifies which conversion-error path produced this exception.
+    /// Unknown is used for constructors that only receive a finished message.
+    enum class Reason { Unknown, ValueNotAllowed, FailedConversion, TooManyInputsFlag, TrueFalse };
+
+    /// Information available when the conversion error was created.
+    /// An empty invalid_value or input_values collection can itself be valid input,
+    /// so availability flags distinguish these from information not provided.
+    struct Details {
+        Reason reason{Reason::Unknown};
+        std::string option_name{};
+        std::string invalid_value{};
+        bool has_invalid_value{false};
+        std::vector<std::string> input_values{};
+        bool has_input_values{false};
+    };
+
+  private:
+    Details details_{};
+
+  public:
+    /// Read conversion context without parsing the message returned by what().
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
+
     ConversionError(std::string member, std::string name)
-        : ConversionError("The value " + member + " is not an allowed value for " + name) {}
+        : ConversionError("The value " + member + " is not an allowed value for " + name) {
+        details_.reason = Reason::ValueNotAllowed;
+        details_.option_name = std::move(name);
+        details_.invalid_value = std::move(member);
+        details_.has_invalid_value = true;
+    }
     ConversionError(std::string name, std::vector<std::string> results)
-        : ConversionError("Could not convert: " + name + " = " + detail::join(results)) {}
+        : ConversionError("Could not convert: " + name + " = " + detail::join(results)) {
+        details_.reason = Reason::FailedConversion;
+        details_.option_name = std::move(name);
+        details_.input_values = std::move(results);
+        details_.has_input_values = true;
+    }
     static ConversionError TooManyInputsFlag(std::string name) {
-        return ConversionError(name + ": too many inputs for a flag");
+        ConversionError error(name + ": too many inputs for a flag");
+        error.details_.reason = Reason::TooManyInputsFlag;
+        error.details_.option_name = std::move(name);
+        return error;
     }
     static ConversionError TrueFalse(std::string name) {
-        return ConversionError(name + ": Should be true/false or a number");
+        ConversionError error(name + ": Should be true/false or a number");
+        error.details_.reason = Reason::TrueFalse;
+        error.details_.option_name = std::move(name);
+        return error;
     }
 };
 
@@ -225,38 +266,119 @@ class ValidationError : public ParseError {
     explicit ValidationError(std::string name, std::string msg) : ValidationError(name + ": " + msg) {}
 };
 
-/// Thrown when a required option is missing
+/// Thrown when a requirement for options or subcommands is not met
 class RequiredError : public ParseError {
     CLI11_ERROR_DEF(ParseError, RequiredError)
-    explicit RequiredError(std::string name) : RequiredError(name + " is required", ExitCodes::RequiredError) {}
-    static RequiredError Subcommand(std::size_t min_subcom) {
-        if(min_subcom == 1) {
-            return RequiredError("A subcommand");
-        }
-        return {"Requires at least " + std::to_string(min_subcom) + " subcommands", ExitCodes::RequiredError};
+
+  public:
+    enum class Reason {
+        Unknown,
+        MissingNamedItem,
+        MissingOption,
+        MissingSubcommand,
+        MissingOptionGroup,
+        SubcommandCount,
+        OptionCount
+    };
+
+    /// Context available when the required error was created.
+    /// A supplied maximum of zero means unlimited.
+    struct Details {
+        Reason reason{Reason::Unknown};
+        std::string item_name{};
+        std::size_t min_count{0};
+        bool has_min_count{false};
+        std::size_t max_count{0};
+        bool has_max_count{false};
+        std::size_t used_count{0};
+        bool has_used_count{false};
+        std::string option_list{};
+    };
+
+  private:
+    Details details_{};
+
+    static std::string
+    option_message(std::size_t min_option, std::size_t max_option, std::size_t used, const std::string &option_list) {
+        if((min_option == 1) && (max_option == 1) && (used == 0))
+            return "Exactly 1 option from [" + option_list + "] is required";
+
+        if((min_option == 1) && (max_option == 1) && (used > 1))
+            return "Exactly 1 option from [" + option_list + "] is required but " + std::to_string(used) +
+                   " were given";
+
+        if((min_option == 1) && (used == 0))
+            return "At least 1 option from [" + option_list + "] is required";
+
+        if(used < min_option)
+            return "Requires at least " + std::to_string(min_option) + " options used but only " +
+                   std::to_string(used) + " were given from [" + option_list + "]";
+
+        if(max_option == 1)
+            return "Requires at most 1 options be given from [" + option_list + "]";
+
+        return "Requires at most " + std::to_string(max_option) + " options be used but " + std::to_string(used) +
+               " were given from [" + option_list + "]";
     }
+
+  public:
+    /// Read requirement context without parsing what().
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
+
+    explicit RequiredError(std::string name) : RequiredError(name + " is required", ExitCodes::RequiredError) {
+        details_.reason = Reason::MissingNamedItem;
+        details_.item_name = std::move(name);
+    }
+
+    static RequiredError MissingOption(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingOption;
+        return error;
+    }
+
+    static RequiredError MissingSubcommand(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingSubcommand;
+        return error;
+    }
+
+    static RequiredError MissingOptionGroup(std::string name) {
+        RequiredError error(std::move(name));
+        error.details_.reason = Reason::MissingOptionGroup;
+        return error;
+    }
+
+    static RequiredError Subcommand(std::size_t min_subcom) {
+        RequiredError error(min_subcom == 1 ? "A subcommand is required"
+                                            : "Requires at least " + std::to_string(min_subcom) + " subcommands",
+                            ExitCodes::RequiredError);
+
+        error.details_.reason = Reason::SubcommandCount;
+        error.details_.min_count = min_subcom;
+        error.details_.has_min_count = true;
+        return error;
+    }
+
+    static RequiredError Subcommand(std::size_t min_subcom, std::size_t used) {
+        RequiredError error = Subcommand(min_subcom);
+        error.details_.used_count = used;
+        error.details_.has_used_count = true;
+        return error;
+    }
+
     static RequiredError
     Option(std::size_t min_option, std::size_t max_option, std::size_t used, const std::string &option_list) {
-        if((min_option == 1) && (max_option == 1) && (used == 0))
-            return RequiredError("Exactly 1 option from [" + option_list + "]");
-        if((min_option == 1) && (max_option == 1) && (used > 1)) {
-            return {"Exactly 1 option from [" + option_list + "] is required but " + std::to_string(used) +
-                        " were given",
-                    ExitCodes::RequiredError};
-        }
-        if((min_option == 1) && (used == 0))
-            return RequiredError("At least 1 option from [" + option_list + "]");
-        if(used < min_option) {
-            return {"Requires at least " + std::to_string(min_option) + " options used but only " +
-                        std::to_string(used) + " were given from [" + option_list + "]",
-                    ExitCodes::RequiredError};
-        }
-        if(max_option == 1)
-            return {"Requires at most 1 options be given from [" + option_list + "]", ExitCodes::RequiredError};
+        RequiredError error(option_message(min_option, max_option, used, option_list), ExitCodes::RequiredError);
 
-        return {"Requires at most " + std::to_string(max_option) + " options be used but " + std::to_string(used) +
-                    " were given from [" + option_list + "]",
-                ExitCodes::RequiredError};
+        error.details_.reason = Reason::OptionCount;
+        error.details_.min_count = min_option;
+        error.details_.has_min_count = true;
+        error.details_.max_count = max_option;
+        error.details_.has_max_count = true;
+        error.details_.used_count = used;
+        error.details_.has_used_count = true;
+        error.details_.option_list = option_list;
+        return error;
     }
 };
 
@@ -264,30 +386,92 @@ class RequiredError : public ParseError {
 class ArgumentMismatch : public ParseError {
     CLI11_ERROR_DEF(ParseError, ArgumentMismatch)
     CLI11_ERROR_SIMPLE(ArgumentMismatch)
+
+  public:
+    /// The kind of argument mismatch. Unknown means the error was made from a message alone.
+    enum class Reason { Unknown, Exact, AtLeast, AtMost, TypedAtLeast, FlagOverride, PartialType };
+
+    /// Original context for constructing an ArgumentMismatch message.
+    /// count means the expected count, minimum/maximum count, or per-element count,
+    /// depending on the reason, a missing count is distinguished from the value zero.
+    struct Details {
+        Reason reason{Reason::Unknown};
+        std::string option_name{};
+        int count{0};
+        bool has_count{false};
+        std::size_t received{0};
+        bool has_received{false};
+        std::string type_name{};
+    };
+
+  private:
+    Details details_{};
+
+  public:
+    /// Get the original mismatch context without parsing what().
+    /// For message-only errors, reason is Unknown and count fields are unavailable.
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
+
     ArgumentMismatch(std::string name, int expected, std::size_t received)
         : ArgumentMismatch(expected > 0 ? ("Expected exactly " + std::to_string(expected) + " arguments to " + name +
                                            ", got " + std::to_string(received))
                                         : ("Expected at least " + std::to_string(-expected) + " arguments to " + name +
                                            ", got " + std::to_string(received)),
-                           ExitCodes::ArgumentMismatch) {}
+                           ExitCodes::ArgumentMismatch) {
+        details_.reason = expected > 0 ? Reason::Exact : Reason::AtLeast;
+        details_.option_name = std::move(name);
+        details_.count = expected > 0 ? expected : -expected;
+        details_.has_count = true;
+        details_.received = received;
+        details_.has_received = true;
+    }
 
     static ArgumentMismatch AtLeast(std::string name, int num, std::size_t received) {
-        return ArgumentMismatch(name + ": At least " + std::to_string(num) + " required but received " +
-                                std::to_string(received));
+        ArgumentMismatch error(name + ": At least " + std::to_string(num) + " required but received " +
+                               std::to_string(received));
+        error.details_.reason = Reason::AtLeast;
+        error.details_.option_name = std::move(name);
+        error.details_.count = num;
+        error.details_.has_count = true;
+        error.details_.received = received;
+        error.details_.has_received = true;
+        return error;
     }
     static ArgumentMismatch AtMost(std::string name, int num, std::size_t received) {
-        return ArgumentMismatch(name + ": At most " + std::to_string(num) + " required but received " +
-                                std::to_string(received));
+        ArgumentMismatch error(name + ": At most " + std::to_string(num) + " required but received " +
+                               std::to_string(received));
+        error.details_.reason = Reason::AtMost;
+        error.details_.option_name = std::move(name);
+        error.details_.count = num;
+        error.details_.has_count = true;
+        error.details_.received = received;
+        error.details_.has_received = true;
+        return error;
     }
     static ArgumentMismatch TypedAtLeast(std::string name, int num, std::string type) {
-        return ArgumentMismatch(name + ": " + std::to_string(num) + " required " + type + " missing");
+        ArgumentMismatch error(name + ": " + std::to_string(num) + " required " + type + " missing");
+        error.details_.reason = Reason::TypedAtLeast;
+        error.details_.option_name = std::move(name);
+        error.details_.count = num;
+        error.details_.has_count = true;
+        error.details_.type_name = std::move(type);
+        return error;
     }
     static ArgumentMismatch FlagOverride(std::string name) {
-        return ArgumentMismatch(name + " was given a disallowed flag override");
+        ArgumentMismatch error(name + " was given a disallowed flag override");
+        error.details_.reason = Reason::FlagOverride;
+        error.details_.option_name = std::move(name);
+        return error;
     }
     static ArgumentMismatch PartialType(std::string name, int num, std::string type) {
-        return ArgumentMismatch(name + ": " + type + " only partially specified: " + std::to_string(num) +
-                                " required for each element");
+        ArgumentMismatch error(name + ": " + type + " only partially specified: " + std::to_string(num) +
+                               " required for each element");
+        error.details_.reason = Reason::PartialType;
+        error.details_.option_name = std::move(name);
+        error.details_.count = num;
+        error.details_.has_count = true;
+        error.details_.type_name = std::move(type);
+        return error;
     }
 };
 
@@ -308,17 +492,43 @@ class ExcludesError : public ParseError {
 /// Thrown when too many positionals or options are found
 class ExtrasError : public ParseError {
     CLI11_ERROR_DEF(ParseError, ExtrasError)
+
+  public:
+    /// Information available when the extras error was created.
+    struct Details {
+        std::string app_name{};
+        bool has_app_name{false};
+        std::vector<std::string> unexpected_args{};
+        bool has_unexpected_args{false};
+    };
+
+  private:
+    Details details_{};
+
+  public:
+    /// Read the unexpected arguments without parsing what().
+    CLI11_NODISCARD const Details &get_details() const { return details_; }
+
     explicit ExtrasError(std::vector<std::string> args)
         : ExtrasError((args.size() > 1 ? "The following arguments were not expected: "
                                        : "The following argument was not expected: ") +
                           detail::join(args, " "),
-                      ExitCodes::ExtrasError) {}
+                      ExitCodes::ExtrasError) {
+        details_.unexpected_args = std::move(args);
+        details_.has_unexpected_args = true;
+    }
+
     ExtrasError(const std::string &name, std::vector<std::string> args)
         : ExtrasError((name.empty() ? std::string{} : name + ": ") +
                           (args.size() > 1 ? "The following arguments were not expected: "
                                            : "The following argument was not expected: ") +
                           detail::join(args, " "),
-                      ExitCodes::ExtrasError) {}
+                      ExitCodes::ExtrasError) {
+        details_.app_name = name;
+        details_.has_app_name = true;
+        details_.unexpected_args = std::move(args);
+        details_.has_unexpected_args = true;
+    }
 };
 
 /// Thrown when extra values are found in an INI file
