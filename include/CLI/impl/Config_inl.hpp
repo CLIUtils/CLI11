@@ -356,7 +356,6 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
     std::vector<ConfigItem> output;
     bool isDefaultArray = (arrayStart == '[' && arrayEnd == ']' && arraySeparator == ',');
     bool isINIArray = (arrayStart == '\0' || arrayStart == ' ') && arrayStart == arrayEnd;
-    bool inSection{false};
     bool inMLineComment{false};
     bool inMLineValue{false};
 
@@ -435,7 +434,6 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
             } else {
                 detail::checkParentSegments(output, currentSection, parentSeparatorChar);
             }
-            inSection = false;
             if(currentSection == previousSection) {
                 ++currentSectionIndex;
             } else {
@@ -592,7 +590,7 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
         if(parents.size() > maximumLayers) {
             continue;
         }
-        if(!configSection.empty() && !inSection) {
+        if(!configSection.empty()) {
             if(parents.empty() || parents.front() != configSection) {
                 continue;
             }
@@ -600,7 +598,6 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
                 continue;
             }
             parents.erase(parents.begin());
-            inSection = true;
         }
         auto match = detail::find_matching_config(output, parents, name, allowMultipleDuplicateFields);
         if(match != output.end()) {
