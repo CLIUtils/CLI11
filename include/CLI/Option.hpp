@@ -384,6 +384,9 @@ class Option : public OptionBase<Option> {
     Option(const Option &) = delete;
     Option &operator=(const Option &) = delete;
 
+    /// Removes this option from the excludes list of every option it is linked to
+    ~Option();
+
     /// Count the total number of times an option was passed
     CLI11_NODISCARD std::size_t count() const { return results_.size(); }
 

@@ -325,6 +325,66 @@ TEST_CASE_METHOD(TApp, "BasicOptionGroupMinMoved", "[optiongroup]") {
     CHECK(oloc > exactloc);
 }
 
+TEST_CASE_METHOD(TApp, "OptionGroupMovedOptionRemovalExcludes", "[optiongroup]") {
+    auto *removed = app.add_flag("--removed");
+    auto *one = app.add_flag("--one");
+    auto *two = app.add_flag("--two");
+    auto *three = app.add_flag("--three");
+    removed->excludes(one);
+    removed->excludes(two);
+    one->excludes(three);
+
+    auto *ogroup = app.add_option_group("group");
+    SECTION("Remove the grouped option") {
+        ogroup->add_option(removed);
+        REQUIRE(ogroup->get_option("--removed") == removed);
+        REQUIRE(ogroup->remove_option(removed));
+    }
+    SECTION("Remove the parent option") {
+        ogroup->add_options(one, two);
+        REQUIRE(ogroup->get_option("--one") == one);
+        REQUIRE(ogroup->get_option("--two") == two);
+        REQUIRE(app.remove_option(removed));
+    }
+
+    REQUIRE(app.get_option_no_throw("--removed") == nullptr);
+    REQUIRE(one->get_excludes().size() == 1);
+    REQUIRE(one->get_excludes().count(three) == 1);
+    REQUIRE(two->get_excludes().empty());
+    REQUIRE(three->get_excludes().size() == 1);
+    REQUIRE(three->get_excludes().count(one) == 1);
+
+    args = {"--one", "--two"};
+    CHECK_NOTHROW(run());
+    CHECK(one->count() == 1);
+    CHECK(two->count() == 1);
+    args = {"--one", "--three"};
+    CHECK_THROWS_AS(run(), CLI::ExcludesError);
+}
+
+TEST_CASE_METHOD(TApp, "OptionGroupRemovalExcludes", "[optiongroup]") {
+    auto *one = app.add_flag("--one");
+    auto *two = app.add_flag("--two");
+    auto *grouped = app.add_flag("--grouped");
+    one->excludes(grouped);
+    one->excludes(two);
+
+    auto *ogroup = app.add_option_group("group");
+    ogroup->add_option(grouped);
+    REQUIRE(app.remove_subcommand(ogroup));
+
+    REQUIRE(one->get_excludes().size() == 1);
+    REQUIRE(one->get_excludes().count(two) == 1);
+    args = {"--one"};
+    CHECK_NOTHROW(run());
+
+    // removing the remaining option must not use the removed group
+    REQUIRE(app.remove_option(one));
+    CHECK(two->get_excludes().empty());
+    args = {"--two"};
+    CHECK_NOTHROW(run());
+}
+
 TEST_CASE_METHOD(TApp, "BasicOptionGroupMinMovedAsGroup", "[optiongroup]") {
 
     int res{0};
