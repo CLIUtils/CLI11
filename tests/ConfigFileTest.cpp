@@ -4728,3 +4728,187 @@ TEST_CASE_METHOD(TApp, "CrashTest", "[config]") {
     CHECK(conf_filename.empty());
     CHECK(level == "off");
 }
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsRoundTrip", "[config]") {
+    int mode = 0;
+    auto *group = app.add_option_group("Mode")->require_option(1);
+    group->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode, "Operation mode");
+
+    args = {"--mode-c"};
+    run();
+    CHECK(mode == 2);
+
+    std::string str = app.config_to_str();
+    CHECK_THAT(str, Contains("mode-c=2"));
+    CHECK_THAT(str, !Contains("mode-a=2"));
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss(str);
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 2);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-c=true\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 2);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-c\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 2);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-a=true\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 0);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-b=true\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 1);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-a\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 0);
+    }
+
+    {
+        CLI::App app2;
+        int mode2 = -1;
+        auto *g2 = app2.add_option_group("Mode")->require_option(1);
+        g2->add_flag("--mode-a{0},--mode-b{1},--mode-c{2}", mode2, "Operation mode");
+        std::stringstream ss("mode-b\n");
+        app2.parse_from_stream(ss);
+        CHECK(mode2 == 1);
+    }
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsNonFlagValueRoundTrip", "[config]") {
+    std::string release;
+    app.add_flag("--release{latest}", release);
+
+    args = {"--release=1.2.3"};
+    run();
+    CHECK(release == "1.2.3");
+
+    std::string str = app.config_to_str();
+    CHECK_THAT(str, Contains("release=\"1.2.3\""));
+
+    {
+        CLI::App app2;
+        std::string release2;
+        app2.add_flag("--release{latest}", release2);
+        std::stringstream ss(str);
+        app2.parse_from_stream(ss);
+        CHECK(release2 == "1.2.3");
+    }
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsMalformedNumberConfig", "[config]") {
+    CLI::App app2;
+    int level = 0;
+    app2.add_flag("--level{2}", level);
+    std::stringstream ss("level=1oops\n");
+    CHECK_THROWS_AS(app2.parse_from_stream(ss), CLI::ConversionError);
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsExplicitTruthyValue", "[config]") {
+    int level{0};
+    double scale{0};
+    std::string color;
+    app.add_flag("--level{2}", level);
+    app.add_flag("--scale{2.5}", scale);
+    app.add_flag("--color{auto}", color);
+
+    args = {"--level=1", "--scale=1", "--color=yes"};
+    run();
+    const std::string str = app.config_to_str();
+
+    level = 0;
+    scale = 0;
+    color.clear();
+    app.clear();
+    std::stringstream ss(str);
+    app.parse_from_stream(ss);
+    CHECK(level == 1);
+    CHECK(scale == Approx(1.0));
+    CHECK(color == "yes");
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsNameWithoutDefault", "[config]") {
+    double scale{0};
+    std::string text;
+    app.add_flag("--unit,--scale{2.5}", scale);
+    app.add_flag("--flag,--high{hi}", text);
+
+    std::stringstream explicit_values("unit=1\nflag=\"on\"\n");
+    app.parse_from_stream(explicit_values);
+    CHECK(scale == Approx(1.0));
+    CHECK(text == "on");
+
+    app.clear();
+    std::stringstream presence("scale=true\nhigh=true\n");
+    app.parse_from_stream(presence);
+    CHECK(scale == Approx(2.5));
+    CHECK(text == "hi");
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsSavedName", "[config]") {
+    int speed{-1};
+    int level{-1};
+    std::string text;
+    app.add_flag("--fast{fast},--slow{slow}", speed)
+        ->transform(CLI::CheckedTransformer(std::map<std::string, int>{{"fast", 0}, {"slow", 1}}));
+    app.add_flag("--high{5},--unit{true}", level);
+    app.add_flag("--hi{hi},--plain", text);
+
+    args = {"--slow", "--unit", "--plain"};
+    run();
+    CHECK(speed == 1);
+    CHECK(level == 1);
+    CHECK(text == "true");
+
+    const std::string str = app.config_to_str();
+    CHECK_THAT(str, Contains("slow=1"));
+    CHECK_THAT(str, Contains("unit=1"));
+    CHECK_THAT(str, Contains("plain=true"));
+
+    speed = level = -1;
+    text.clear();
+    app.clear();
+    std::stringstream ss(str);
+    app.parse_from_stream(ss);
+    CHECK(speed == 1);
+    CHECK(level == 1);
+    CHECK(text == "true");
+}
