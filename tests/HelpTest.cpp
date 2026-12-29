@@ -14,6 +14,7 @@
 
 #include "catch.hpp"
 #include <fstream>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -1628,6 +1629,23 @@ TEST_CASE("TVersion: callback_flag", "[help]") {
     app.set_version_flag("-v", []() { return std::string("VERSION2 " CLI11_VERSION); });
     vers = app.version();
     CHECK_THAT(vers, Contains("VERSION"));
+}
+
+TEST_CASE("TVersion: remove_option", "[help]") {
+    CLI::App app;
+    auto value = std::make_shared<std::string>("1.0");
+    std::weak_ptr<std::string> captured = value;
+    auto *flag = app.set_version_flag("--version", [value]() { return *value; });
+    value.reset();
+    REQUIRE(app.version() == "1.0");
+
+    REQUIRE(app.remove_option(flag));
+    CHECK(app.get_version_ptr() == nullptr);
+    CHECK(app.version().empty());
+    CHECK(captured.expired());
+
+    app.set_version_flag("--version", "2.0");
+    CHECK(app.version() == "2.0");
 }
 
 TEST_CASE("TVersion: help", "[help]") {
