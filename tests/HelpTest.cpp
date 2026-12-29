@@ -429,6 +429,18 @@ TEST_CASE("THelp: MultiPosOpts", "[help]") {
     CHECK_THAT(help, Contains("[vals...]"));
 }
 
+TEST_CASE("THelp: Bounded vector counts", "[help]") {
+    CLI::App app;
+    std::vector<int> values, ids;
+    app.add_option("values", values)->expected(0, 3);
+    app.add_option("--ids", ids)->expected(2, 4);
+
+    const auto help = app.help();
+    CHECK_THAT(help, Contains("[values(0-3x)]"));
+    CHECK_THAT(help, Contains("values INT x 0-3"));
+    CHECK_THAT(help, Contains("--ids INT x 2-4"));
+}
+
 TEST_CASE("THelp: EnvName", "[help]") {
     CLI::App app{"My prog"};
     std::string input;
