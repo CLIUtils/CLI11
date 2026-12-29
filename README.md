@@ -589,6 +589,7 @@ options can also be given as:
 - `/long` (long flag)
 - `/file filename` (space)
 - `/file:filename` (colon)
+- `/file:` (explicit empty string)
 - `/long_flag:false` (long flag with : to override the default value)
   - Windows style options do not allow combining short options or values not
     separated from the short option like with `-` options
@@ -1031,7 +1032,8 @@ option_groups. These are:
   throwing an exception, long form single dash option names will be allowed. It
   is not allowed to have a single character short option starting with the same
   character as a single dash long form name; for example, `-s` and `-single` are
-  not allowed in the same application.
+  not allowed in the same application. As with `--file=`, `-file=` passes an
+  explicit empty string.
 - `.allow_subcommand_prefix_matching()`: If this modifier is enabled,
   unambiguous prefix portions of a subcommand will match. For example
   `upgrade_package` would match on `upgrade_`, `upg`, `u` as long as no other

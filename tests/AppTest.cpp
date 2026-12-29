@@ -372,6 +372,40 @@ TEST_CASE_METHOD(TApp, "EmptyAttachedString", "[app]") {
     }
 }
 
+TEST_CASE_METHOD(TApp, "EmptyAttachedStringWindowsStyle", "[app]") {
+    std::string title{"initial"};
+    bool dry_run{false};
+    app.allow_windows_style_options();
+    app.add_option("-t,--title", title);
+    app.add_flag("--dry-run", dry_run);
+
+    SECTION("followed by a flag") {
+        args = {"/title:", "/dry-run"};
+        run();
+        CHECK(title.empty());
+        CHECK(dry_run);
+    }
+    SECTION("without a colon") {
+        args = {"/t", "/dry-run"};
+        run();
+        CHECK(title == "/dry-run");
+        CHECK_FALSE(dry_run);
+    }
+}
+
+TEST_CASE_METHOD(TApp, "EmptyAttachedStringNonStandard", "[app]") {
+    std::string title{"initial"};
+    bool dry_run{false};
+    app.allow_non_standard_option_names();
+    app.add_option("-title", title);
+    app.add_flag("--dry-run", dry_run);
+
+    args = {"-title=", "--dry-run"};
+    run();
+    CHECK(title.empty());
+    CHECK(dry_run);
+}
+
 TEST_CASE_METHOD(TApp, "OneStringEqualVersionWindowsStyle", "[app]") {
     std::string str;
     app.add_option("-s,--string", str);
