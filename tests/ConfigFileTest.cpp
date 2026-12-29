@@ -1628,6 +1628,31 @@ TEST_CASE_METHOD(TApp, "TomlSectionNameWithCommentChar", "[config]") {
     CHECK(two == 2);
 }
 
+TEST_CASE_METHOD(TApp, "TomlEmptySectionHeader", "[config]") {
+    // an empty header must not leave the values below it in the previous section
+    TempFile tmpini{"TestIniTmp.ini"};
+
+    app.set_config("--config", tmpini);
+
+    auto header = GENERATE(as<std::string>{}, "[]", "[ ]", "[[]]", "[] # note", "[] # note [x]");
+    CAPTURE(header);
+
+    {
+        std::ofstream out{tmpini};
+        out << "[prev]" << '\n';
+        out << "q=1" << '\n';
+        out << header << '\n';
+        out << "val=2" << '\n';
+    }
+
+    int q{0}, val{0};
+    auto *prev = app.add_subcommand("prev");
+    prev->add_option("--q", q);
+    prev->add_option("--val", val);
+
+    CHECK_THROWS_AS(run(), CLI::ConfigError);
+}
+
 TEST_CASE_METHOD(TApp, "TomlQuotedSectionTrailingComment", "[config]") {
     // stripping a trailing comment from a section header must skip comment characters inside quotes,
     // and a header that is too short after the strip is ignored

@@ -351,8 +351,9 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
         std::string name;
         line = detail::trim_copy(buffer);
         std::size_t len = line.length();
-        // lines have to be at least 3 characters to have any meaning to CLI just skip the rest
-        if(len < 3) {
+        // lines have to be at least 3 characters to have any meaning to CLI just skip the rest, except for an empty
+        // section header, which is an error
+        if(len < 3 && line != "[]") {
             continue;
         }
         if(line.compare(0, 3, multiline_string_quote) == 0 || line.compare(0, 3, multiline_literal_quote) == 0) {
@@ -397,7 +398,7 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
                 if(line.back() != ']' || (!header.empty() && header.back() == ']')) {
                     line = std::move(header);
                     len = line.length();
-                    if(len < 3) {
+                    if(len < 3 && line != "[]") {
                         continue;
                     }
                 }
@@ -414,6 +415,9 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
             // deal with double brackets for TOML
             if(currentSection.size() > 1 && currentSection.front() == '[' && currentSection.back() == ']') {
                 currentSection = currentSection.substr(1, currentSection.size() - 2);
+            }
+            if(detail::trim_copy(currentSection).empty()) {
+                throw ConfigError("empty section header in config file: " + line);
             }
             if(detail::to_lower(currentSection) == "default") {
                 currentSection = "default";
