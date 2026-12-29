@@ -47,6 +47,13 @@ CLI11_INLINE Option::Option(
     std::tie(snames_, lnames_, pname_) = detail::get_names(detail::split_names(option_name), allow_non_standard);
 }
 
+CLI11_INLINE Option::~Option() {
+    // Exclusions are symmetric, so the linked options would otherwise keep a dangling pointer
+    for(Option *opt : excludes_) {
+        opt->excludes_.erase(this);
+    }
+}
+
 CLI11_INLINE void Option::clear() {
     results_.clear();
     proc_results_.clear();
@@ -215,10 +222,13 @@ CLI11_INLINE Option *Option::excludes(Option *opt) {
     if(opt == this) {
         throw(IncorrectConstruction("and option cannot exclude itself"));
     }
-    excludes_.insert(opt);
+    // Swap last so that a failed insert cannot leave a one-sided link
+    std::set<Option *> updated(excludes_);
+    updated.insert(opt);
 
     // Help text should be symmetric - excluding a should exclude b
     opt->excludes_.insert(this);
+    excludes_.swap(updated);
 
     // Ignoring the insert return value, excluding twice is now allowed.
     // (Mostly to allow both directions to be excluded by user, even though the library does it for you.)
