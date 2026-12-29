@@ -1635,7 +1635,7 @@ TEST_CASE_METHOD(TApp, "TomlEmptySectionHeader", "[config]") {
     app.set_config("--config", tmpini);
 
     auto header = GENERATE(as<std::string>{}, "[]", "[ ]", "[[]]", "[] # note", "[] # note [x]");
-    CAPTURE(header);
+    INFO("header: " << header);
 
     {
         std::ofstream out{tmpini};
