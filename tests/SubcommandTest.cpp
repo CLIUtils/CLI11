@@ -2483,6 +2483,30 @@ TEST_CASE_METHOD(TApp, "DotNotationEmptyAttachedString", "[subcom]") {
     CHECK(title.empty());
 }
 
+TEST_CASE_METHOD(TApp, "DotNotationEmptyAttachedStringWindowsStyle", "[subcom]") {
+    std::string title{"initial"};
+    app.allow_windows_style_options();
+    app.add_subcommand("sub")->add_option("-t,--title", title);
+    SECTION("long name") { args = {"/sub.title:"}; }
+    SECTION("short name") { args = {"/sub.t:"}; }
+    run();
+    CHECK(title.empty());
+}
+
+TEST_CASE_METHOD(TApp, "DotNotationWindowsStyleShortFlag", "[subcom]") {
+    bool dry_run{false};
+    app.allow_windows_style_options();
+    app.add_subcommand("sub")->add_flag("-d", dry_run);
+
+    args = {"/sub.d:"};
+    run();
+    CHECK(dry_run);
+
+    args = {"/sub.d:false"};
+    run();
+    CHECK_FALSE(dry_run);
+}
+
 // dot notation must work for windows-style options, not just '--' prefixed long options
 TEST_CASE_METHOD(TApp, "DotNotationSubcommandWindowsStyle", "[subcom]") {
     std::string v1, v2, vbase;

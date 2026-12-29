@@ -2242,11 +2242,14 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
     std::string arg_name;
     std::string value;
     std::string rest;
+    // An explicit empty value (--name= or /name:) must not consume the next argument.
+    bool has_attached_value = false;
 
     switch(current_type) {
     case detail::Classifier::LONG:
         if(!detail::split_long(current, arg_name, value))
             throw HorribleError("Long parsed but missing (you should not see this):" + args.back());
+        has_attached_value = !value.empty() || current.back() == '=';
         break;
     case detail::Classifier::SHORT:
         if(!detail::split_short(current, arg_name, rest))
@@ -2255,6 +2258,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
     case detail::Classifier::WINDOWS_STYLE:
         if(!detail::split_windows_style(current, arg_name, value))
             throw HorribleError("windows option parsed but missing! You should not see this");
+        has_attached_value = !value.empty() || current.back() == ':';
         break;
     case detail::Classifier::SUBCOMMAND:
     case detail::Classifier::SUBCOMMAND_TERMINATOR:
@@ -2263,9 +2267,6 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
     default:
         throw HorribleError("parsing got called with invalid option! You should not see this");
     }
-
-    // An explicit empty value (--name=) must not consume the next argument.
-    const bool empty_long_value = current_type == detail::Classifier::LONG && value.empty() && current.back() == '=';
 
     auto op_ptr =
         std::find_if(std::begin(options_), std::end(options_), [&arg_name, current_type](const Option_p &opt) {
@@ -2300,6 +2301,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
             if(op_ptr != std::end(options_)) {
                 arg_name = narg_name;
                 value = nvalue;
+                has_attached_value = !value.empty() || current.back() == '=';
                 rest.clear();
                 break;
             }
@@ -2329,12 +2331,14 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
                 // rebuild the argument from the already-split name/value so this works regardless of the
                 // original prefix style ('--', '-', or windows '/')
                 std::size_t pushed = 1;
-                if(arg_name.size() > 1) {
-                    args.push_back("--" + arg_name +
-                                   (value.empty() && !empty_long_value ? std::string{} : "=" + value));
+                if(current_type == detail::Classifier::WINDOWS_STYLE) {
+                    // Keep the value attached even for a short flag, which takes no separate argument.
+                    args.push_back("/" + arg_name + (has_attached_value ? ":" + value : std::string{}));
+                } else if(arg_name.size() > 1) {
+                    args.push_back("--" + arg_name + (has_attached_value ? "=" + value : std::string{}));
                     current_type = detail::Classifier::LONG;
                 } else {
-                    if(!value.empty() || empty_long_value) {
+                    if(has_attached_value) {
                         // '=' not allowed in short form arguments, so pass the value as a separate argument
                         args.push_back(value);
                         ++pushed;
@@ -2342,10 +2346,8 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
                     args.push_back(std::string{'-'} + arg_name);
                     current_type = detail::Classifier::SHORT;
                 }
-                std::string dummy1, dummy2;
                 bool val = false;
-                if((current_type == detail::Classifier::SHORT && detail::valid_first_char(args.back()[1])) ||
-                   detail::split_long(args.back(), dummy1, dummy2)) {
+                if(detail::valid_first_char(arg_name.front())) {
                     val = sub->_parse_arg(args, current_type, true);
                 }
 
@@ -2428,7 +2430,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
         auto res = op->get_flag_value(arg_name, value);
         op->add_result(res);
         parse_order_.push_back(op.get());
-    } else if(!value.empty() || empty_long_value) {  // --this=value
+    } else if(has_attached_value) {  // --this=value or /this:value
         op->add_result(value, result_count);
         parse_order_.push_back(op.get());
         collected += result_count;
