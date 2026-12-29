@@ -4478,9 +4478,9 @@ TEST_CASE_METHOD(TApp, "IniOutputDefaultUnsetMultiItem", "[config]") {
     run();
 
     std::string str = app.config_to_str(true);
-    CHECK_THAT(str, !Contains("pair="));
-    CHECK_THAT(str, !Contains("tuple="));
-    CHECK_THAT(str, !Contains("vec="));
+    CHECK_THAT(str, Contains("#pair=\"\""));
+    CHECK_THAT(str, Contains("#tuple=\"\""));
+    CHECK_THAT(str, Contains("#vec=\"\""));
 
     app.clear();
     std::istringstream input(str);

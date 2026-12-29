@@ -735,6 +735,7 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                 }
 
                 bool isDefault = false;
+                bool commentOut = false;
                 if(value.empty() && include_default_values) {
                     if(!opt->get_default_str().empty()) {
                         results_t res;
@@ -743,10 +744,9 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                     } else if(opt->get_expected_min() == 0) {
                         value = "false";
                     } else if(opt->get_run_callback_for_default() || !opt->get_required()) {
-                        // an empty string cannot fill an option that needs several items, so leave that option out
-                        if(opt->get_items_expected_min() <= 1) {
-                            value = "\"\"";  // empty string default value
-                        }
+                        value = "\"\"";  // empty string default value
+                        // an empty string cannot fill an option that needs several items, so only show its name
+                        commentOut = opt->get_items_expected_min() > 1;
                     } else {
                         value = "\"<REQUIRED>\"";
                     }
@@ -783,7 +783,7 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
                     detail::clean_name_string(single_name, keyChars);
 
                     std::string name = prefix + single_name;
-                    if(commentDefaultsBool && isDefault) {
+                    if(commentOut || (commentDefaultsBool && isDefault)) {
                         name = commentChar + name;
                     }
                     out << name << valueDelimiter << value << '\n';
