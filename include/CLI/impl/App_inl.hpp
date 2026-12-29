@@ -374,8 +374,6 @@ App::set_version_flag(std::string flag_name, const std::string &versionString, c
     // take flag_description by const reference otherwise add_flag tries to assign to version_description
     if(version_ptr_ != nullptr) {
         remove_option(version_ptr_);
-        version_ptr_ = nullptr;
-        version_producer_ = nullptr;
     }
 
     // Empty name will simply remove the version flag
@@ -392,8 +390,6 @@ CLI11_INLINE Option *
 App::set_version_flag(std::string flag_name, std::function<std::string()> vfunc, const std::string &version_help) {
     if(version_ptr_ != nullptr) {
         remove_option(version_ptr_);
-        version_ptr_ = nullptr;
-        version_producer_ = nullptr;
     }
 
     // Empty name will simply remove the version flag
@@ -507,6 +503,10 @@ CLI11_INLINE bool App::remove_option(Option *opt) {
         help_ptr_ = nullptr;
     if(help_all_ptr_ == opt)
         help_all_ptr_ = nullptr;
+    if(version_ptr_ == opt) {
+        version_ptr_ = nullptr;
+        version_producer_ = nullptr;
+    }
     if(config_ptr_ == opt)
         config_ptr_ = nullptr;
 
