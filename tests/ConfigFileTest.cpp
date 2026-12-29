@@ -4777,3 +4777,74 @@ TEST_CASE_METHOD(TApp, "FlagDefaultsMalformedNumberConfig", "[config]") {
     std::stringstream ss("level=1oops\n");
     CHECK_THROWS_AS(app2.parse_from_stream(ss), CLI::ConversionError);
 }
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsExplicitTruthyValue", "[config]") {
+    int level{0};
+    double scale{0};
+    std::string color;
+    app.add_flag("--level{2}", level);
+    app.add_flag("--scale{2.5}", scale);
+    app.add_flag("--color{auto}", color);
+
+    args = {"--level=1", "--scale=1", "--color=yes"};
+    run();
+    const std::string str = app.config_to_str();
+
+    level = 0;
+    scale = 0;
+    color.clear();
+    app.clear();
+    std::stringstream ss(str);
+    app.parse_from_stream(ss);
+    CHECK(level == 1);
+    CHECK(scale == Approx(1.0));
+    CHECK(color == "yes");
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsNameWithoutDefault", "[config]") {
+    double scale{0};
+    std::string text;
+    app.add_flag("--unit,--scale{2.5}", scale);
+    app.add_flag("--flag,--high{hi}", text);
+
+    std::stringstream explicit_values("unit=1\nflag=\"on\"\n");
+    app.parse_from_stream(explicit_values);
+    CHECK(scale == Approx(1.0));
+    CHECK(text == "on");
+
+    app.clear();
+    std::stringstream presence("scale=true\nhigh=true\n");
+    app.parse_from_stream(presence);
+    CHECK(scale == Approx(2.5));
+    CHECK(text == "hi");
+}
+
+TEST_CASE_METHOD(TApp, "FlagDefaultsSavedName", "[config]") {
+    int speed{-1};
+    int level{-1};
+    std::string text;
+    app.add_flag("--fast{fast},--slow{slow}", speed)
+        ->transform(CLI::CheckedTransformer(std::map<std::string, int>{{"fast", 0}, {"slow", 1}}));
+    app.add_flag("--high{5},--unit{true}", level);
+    app.add_flag("--hi{hi},--plain", text);
+
+    args = {"--slow", "--unit", "--plain"};
+    run();
+    CHECK(speed == 1);
+    CHECK(level == 1);
+    CHECK(text == "true");
+
+    const std::string str = app.config_to_str();
+    CHECK_THAT(str, Contains("slow=1"));
+    CHECK_THAT(str, Contains("unit=1"));
+    CHECK_THAT(str, Contains("plain=true"));
+
+    speed = level = -1;
+    text.clear();
+    app.clear();
+    std::stringstream ss(str);
+    app.parse_from_stream(ss);
+    CHECK(speed == 1);
+    CHECK(level == 1);
+    CHECK(text == "true");
+}

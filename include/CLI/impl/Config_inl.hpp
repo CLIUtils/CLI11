@@ -732,10 +732,31 @@ ConfigBase::to_config(const App *app, ConfigOutputMode mode, bool write_descript
 
                 if(!value.empty()) {
                     if(!opt->get_fnames().empty()) {
+                        // the reduced value can differ from the flag default (Sum policy), so use the stored result
+                        const std::string stored = (opt->results().size() == 1) ? opt->results().front() : value;
+                        bool matched{false};
                         for(const auto &flag_default : opt->default_flag_values_) {
-                            if(flag_default.second != "false" && flag_default.second == value) {
+                            // stored results are already transformed by the validators
+                            std::string expected = flag_default.second;
+                            if(!opt->_validate(expected, 0).empty()) {
+                                expected = flag_default.second;
+                            }
+                            if(flag_default.second != "false" && expected == stored) {
                                 single_name = flag_default.first;
+                                matched = true;
                                 break;
+                            }
+                        }
+                        // "true" loads as the default of a name that has one, so use a name without a default
+                        if(!matched && stored == "true" && opt->get_flag_value(single_name, "{}") != "false") {
+                            for(const auto *names : {&opt->get_lnames(), &opt->get_snames()}) {
+                                auto plain = std::find_if(names->begin(), names->end(), [opt](const std::string &name) {
+                                    return !opt->check_fname(name);
+                                });
+                                if(plain != names->end()) {
+                                    single_name = *plain;
+                                    break;
+                                }
                             }
                         }
                         try {
