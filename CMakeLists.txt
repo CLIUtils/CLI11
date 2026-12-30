@@ -284,4 +284,13 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
   set(CPACK_DEBIAN_PACKAGE_NAME "libcli11-dev")
 
   include(CPack)
+
+  if(CLI11_BUILD_TESTS)
+    get_filename_component(source_config "${CPACK_SOURCE_OUTPUT_CONFIG_FILE}" ABSOLUTE BASE_DIR
+                           "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME source-package-exclusions
+             COMMAND ${CMAKE_COMMAND} "-Dsource_config=${source_config}" -P
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/source_package.cmake")
+    set_property(TEST source-package-exclusions PROPERTY LABELS Packaging)
+  endif()
 endif()
