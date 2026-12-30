@@ -312,9 +312,7 @@ CLI11_INLINE Option *App::add_option(std::string option_name,
             }
         }
     }
-    options_.emplace_back();
-    Option_p &option = options_.back();
-    option.reset(new Option(option_name, option_description, option_callback, this, allow_non_standard_options_));
+    Option_p option(new Option(option_name, option_description, option_callback, this, allow_non_standard_options_));
 
     // Set the default string capture function
     option->default_function(func);
@@ -330,7 +328,9 @@ CLI11_INLINE Option *App::add_option(std::string option_name,
     if(!defaulted && option->get_always_capture_default())
         option->capture_default_str();
 
-    return option.get();
+    options_.push_back(std::move(option));
+
+    return options_.back().get();
 }
 
 CLI11_INLINE Option *App::add_option(std::string option_name) {
