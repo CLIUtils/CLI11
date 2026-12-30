@@ -441,6 +441,37 @@ TEST_CASE("THelp: Bounded vector counts", "[help]") {
     CHECK_THAT(help, Contains("--ids INT x 2-4"));
 }
 
+TEST_CASE("THelp: Vector count above the unlimited size", "[help]") {
+    CLI::App app;
+    std::vector<int> values, ids;
+    const int large = CLI::detail::expected_max_vector_size + 5;
+    app.add_option("values", values)->expected(1, large);
+    app.add_option("--ids", ids)->expected(2, large);
+
+    const auto help = app.help();
+    CHECK_THAT(help, Contains("[values...]"));
+    CHECK_THAT(help, Contains("values INT ..."));
+    CHECK_THAT(help, Contains("--ids INT ..."));
+    CHECK_THAT(help, !Contains(std::to_string(large)));
+}
+
+TEST_CASE("THelp: Required bounded vector counts", "[help]") {
+    CLI::App app;
+    std::vector<int> values, ids;
+    app.add_option("values", values)->expected(0, 3)->required();
+    auto *opt = app.add_option("--ids", ids)->expected(0, 3)->required();
+
+    const auto help = app.help();
+    CHECK_THAT(help, Contains(" values(1-3x)"));
+    CHECK_THAT(help, Contains("values INT x 1-3 REQUIRED"));
+    // A flag-style `--ids` satisfies the requirement without a value
+    CHECK_THAT(help, Contains("--ids INT x 0-3 REQUIRED"));
+
+    CHECK_THROWS_AS(app.parse("--ids"), CLI::RequiredError);
+    CHECK_NOTHROW(app.parse("1 --ids"));
+    CHECK(opt->count() == 1u);
+}
+
 TEST_CASE("THelp: EnvName", "[help]") {
     CLI::App app{"My prog"};
     std::string input;
