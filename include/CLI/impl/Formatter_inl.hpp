@@ -26,6 +26,18 @@
 namespace CLI {
 // [CLI11:formatter_inl_hpp:verbatim]
 namespace detail {
+/// Format a finite count as a single number or an inclusive range.
+CLI11_INLINE std::string format_expected_count(const Option *opt) {
+    int count_min = opt->get_expected_min();
+    // A required positional needs a value, but a bare `--opt` can satisfy a required option.
+    if(count_min == 0 && opt->get_required() && !opt->nonpositional())
+        count_min = 1;
+    auto count = std::to_string(count_min);
+    if(count_min != opt->get_expected_max())
+        count += "-" + std::to_string(opt->get_expected_max());
+    return count;
+}
+
 CLI11_INLINE std::string indent_block(const std::string &input, const std::string &indent) {
     std::stringstream out;
     bool line_start = true;
@@ -454,10 +466,10 @@ CLI11_INLINE std::string Formatter::make_option_opts(const Option *opt) const {
                 if(!opt->get_default_str().empty())
                     out << " [" << opt->get_default_str() << "] ";
             }
-            if(opt->get_expected_max() == detail::expected_max_vector_size)
+            if(opt->get_expected_max() >= detail::expected_max_vector_size)
                 out << " ...";
-            else if(opt->get_expected_min() > 1)
-                out << " x " << opt->get_expected();
+            else if(opt->get_expected_max() > 1)
+                out << " x " << detail::format_expected_count(opt);
 
             if(opt->get_required())
                 out << " " << get_label("REQUIRED");
@@ -485,7 +497,7 @@ CLI11_INLINE std::string Formatter::make_option_usage(const Option *opt) const {
     if(opt->get_expected_max() >= detail::expected_max_vector_size)
         out << "...";
     else if(opt->get_expected_max() > 1)
-        out << "(" << opt->get_expected() << "x)";
+        out << "(" << detail::format_expected_count(opt) << "x)";
 
     return opt->get_required() ? out.str() : "[" + out.str() + "]";
 }
