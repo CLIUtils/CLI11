@@ -700,8 +700,10 @@ class App {
             bool retval = true;
             for(const auto &elem : res) {
                 using CLI::detail::lexical_cast;
-                flag_results.emplace_back();
-                retval &= lexical_cast(elem, flag_results.back());
+                // convert into a local value, std::vector<bool>::back() does not give a reference to bind to
+                T value{};
+                retval &= lexical_cast(elem, value);
+                flag_results.push_back(std::move(value));
             }
             return retval;
         };
