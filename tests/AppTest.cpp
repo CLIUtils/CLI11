@@ -717,6 +717,17 @@ TEST_CASE_METHOD(TApp, "NumberFlags", "[app]") {
     CHECK(7 == val);
 }
 
+TEST_CASE_METHOD(TApp, "VectorBoolFlags", "[app]") {
+
+    std::vector<bool> val;
+    app.add_flag("-f,--flag,!--no-flag", val);
+
+    args = {"-f", "--no-flag", "--flag=true", "--flag=false"};
+    run();
+    CHECK(app.count("--flag") == 4u);
+    CHECK(val == std::vector<bool>{true, false, true, false});
+}
+
 TEST_CASE_METHOD(TApp, "doubleDashH", "[app]") {
 
     int val{0};
