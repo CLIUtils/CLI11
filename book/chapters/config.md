@@ -286,7 +286,8 @@ The field insertion has a special processing for duplicate characters starting
 with "[[" in which case the `"[]"` gets translated to `[[]]` before getting
 passed into the option which converts it back into the correct string. This can
 also be used on the command line to handle unusual parsing situation with
-brackets.
+brackets. See "Literal bracketed arguments" in the Options chapter for an
+example of this encoding.
 
 ### Argument With Brackets
 
@@ -420,7 +421,8 @@ These can be modified via setter functions
 - `ConfigBase *comment(char cchar)`: Specify the character to start a comment
   block
 - `ConfigBase *arrayBounds(char aStart, char aEnd)`: Specify the start and end
-  characters for an array
+  characters for an array in a configuration file. This does not change the
+  bracket syntax used to parse command-line option values.
 - `ConfigBase *arrayDelimiter(char aSep)`: Specify the delimiter character for
   an array
 - `ConfigBase *valueSeparator(char vSep)`: Specify the delimiter between a name
