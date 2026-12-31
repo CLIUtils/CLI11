@@ -485,6 +485,25 @@ app.add_option("--opt",val,"description");
 
 has a type size of 1 to (1<<30).
 
+### Literal bracketed arguments
+
+For a `std::vector<std::string>` option, an argument such as `[a,b]` is parsed
+as two values, `a` and `b`. To pass a bracketed string literally, double every
+character in that argument, including the enclosing brackets. For example:
+
+```cpp
+std::vector<std::string> val;
+app.add_option("--opt", val);
+```
+
+With `--opt name '[[aa,,bb]]'`, `val` contains `{"name", "[a,b]"}`. The single
+quotes protect the brackets from shell interpretation; the actual argument
+passed to CLI11 is `[[aa,,bb]]`. Ordinary shell quoting of `[a,b]` alone does
+not prevent CLI11 from interpreting it as a vector.
+
+`app.get_config_formatter_base()->arrayBounds()` controls the configuration file
+format, not command-line bracket parsing.
+
 ### Customization
 
 The `type_size(N)`, `type_size(Nmin, Nmax)`, `expected(N)`,

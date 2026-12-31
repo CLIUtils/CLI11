@@ -998,6 +998,31 @@ TEST_CASE_METHOD(TApp, "vectorEmptyArg", "[optiontype]") {
     CHECK(cv[1] == "[a]");
 }
 
+TEST_CASE_METHOD(TApp, "vectorLiteralBracketArg", "[optiontype]") {
+    std::vector<std::string> cv;
+    app.add_option("-c", cv);
+    app.get_config_formatter_base()->arrayBounds('\0', '\0');
+
+    args = {"-c", "name", "[a,b]"};
+    run();
+    REQUIRE(cv.size() == 3);
+    CHECK(cv[0] == "name");
+    CHECK(cv[1] == "a");
+    CHECK(cv[2] == "b");
+
+    args = {"-c", "name", "[[aa,,bb]]"};
+    run();
+    REQUIRE(cv.size() == 2);
+    CHECK(cv[0] == "name");
+    CHECK(cv[1] == "[a,b]");
+
+    args = {"-c", "name", "[[11,,22]][[33,,44]]"};
+    run();
+    REQUIRE(cv.size() == 2);
+    CHECK(cv[0] == "name");
+    CHECK(cv[1] == "[1,2][3,4]");
+}
+
 TEST_CASE_METHOD(TApp, "vectorDoubleArg", "[optiontype]") {
 
     std::vector<std::pair<int, std::string>> cv;
