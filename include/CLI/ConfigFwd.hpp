@@ -109,7 +109,7 @@ class ConfigBase : public Config {
         commentChar = cchar;
         return this;
     }
-    /// Specify the start and end characters for an array
+    /// Specify the start and end characters for an array in a configuration file (not command-line options)
     ConfigBase *arrayBounds(char aStart, char aEnd) {
         arrayStart = aStart;
         arrayEnd = aEnd;
