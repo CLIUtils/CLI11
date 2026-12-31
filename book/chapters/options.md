@@ -496,13 +496,13 @@ std::vector<std::string> val;
 app.add_option("--opt", val);
 ```
 
-With `--opt name '[[aa,,bb]]'`, `val` contains `{"name", "[a,b]"}`.
-The single quotes protect the brackets from shell interpretation; the actual
-argument passed to CLI11 is `[[aa,,bb]]`. Ordinary shell quoting of
-`[a,b]` alone does not prevent CLI11 from interpreting it as a vector.
+With `--opt name '[[aa,,bb]]'`, `val` contains `{"name", "[a,b]"}`. The single
+quotes protect the brackets from shell interpretation; the actual argument
+passed to CLI11 is `[[aa,,bb]]`. Ordinary shell quoting of `[a,b]` alone does
+not prevent CLI11 from interpreting it as a vector.
 
-`app.get_config_formatter_base()->arrayBounds()` controls the configuration
-file format, not command-line bracket parsing.
+`app.get_config_formatter_base()->arrayBounds()` controls the configuration file
+format, not command-line bracket parsing.
 
 ### Customization
 
