@@ -408,10 +408,10 @@ CLI11_NODISCARD CLI11_INLINE const std::string &Option::matching_name(const Opti
     if(ignore_case_ ||
        ignore_underscore_) {  // We need to do the inverse, in case we are ignore_case or ignore underscore
         for(const std::string &sname : other.snames_)
-            if(check_sname(sname))
+            if(check_sname(sname) || (bothConfigurable && check_lname(sname)))
                 return sname;
         for(const std::string &lname : other.lnames_)
-            if(check_lname(lname))
+            if(check_lname(lname) || (bothConfigurable && lname.size() == 1 && check_sname(lname)))
                 return lname;
     }
     return estring;

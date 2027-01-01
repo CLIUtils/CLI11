@@ -65,6 +65,25 @@ TEST_CASE_METHOD(TApp, "AddingExistingLongShort", "[creation]") {
     CHECK_THROWS_AS(app.add_option("-c"), CLI::OptionAlreadyAdded);
 }
 
+TEST_CASE_METHOD(TApp, "ConfiguredShortAndLongNameConflicts", "[creation]") {
+    SECTION("short name ignores case") {
+        app.add_flag("-c")->ignore_case();
+        CHECK_THROWS_AS(app.add_flag("--C"), CLI::OptionAlreadyAdded);
+    }
+    SECTION("long name ignores case") {
+        app.add_flag("--C")->ignore_case();
+        CHECK_THROWS_AS(app.add_flag("-c"), CLI::OptionAlreadyAdded);
+    }
+    SECTION("long name ignores underscores") {
+        app.add_flag("--c_")->ignore_underscore();
+        CHECK_THROWS_AS(app.add_flag("-c"), CLI::OptionAlreadyAdded);
+    }
+    SECTION("non-configurable names can coexist") {
+        app.add_flag("-c")->ignore_case()->configurable(false);
+        CHECK_NOTHROW(app.add_flag("--C"));
+    }
+}
+
 TEST_CASE_METHOD(TApp, "AddingExistingWithCaseAfter", "[creation]") {
     auto *count = app.add_flag("-c,--count");
     app.add_flag("--Cat,-C");
