@@ -145,6 +145,39 @@ TEST_CASE("StringBased: FirstWithComments", "[config]") {
     CHECK(output.at(1).inputs.at(0) == "four");
 }
 
+TEST_CASE("StringBased: Utf8Bom", "[config]") {
+    // A UTF-8 byte order mark (as written by Windows editors) must not
+    // swallow the first key or section header of the config file.
+    std::stringstream ofile;
+
+    ofile << "\xEF\xBB\xBF";
+    ofile << "one=three\n";
+    ofile << "two=four\n";
+
+    ofile.seekg(0, std::ios::beg);
+
+    std::vector<CLI::ConfigItem> output = CLI::ConfigINI().from_config(ofile);
+
+    REQUIRE(output.size() == 2u);
+    CHECK(output.at(0).name == "one");
+    CHECK(output.at(0).inputs.size() == 1u);
+    CHECK(output.at(0).inputs.at(0) == "three");
+    CHECK(output.at(1).name == "two");
+
+    std::stringstream section_file;
+    section_file << "\xEF\xBB\xBF";
+    section_file << "[section]\n";
+    section_file << "one=three\n";
+    section_file.seekg(0, std::ios::beg);
+
+    std::vector<CLI::ConfigItem> section_output = CLI::ConfigINI().from_config(section_file);
+
+    REQUIRE(section_output.size() == 3u);
+    CHECK(section_output.at(1).name == "one");
+    REQUIRE(section_output.at(1).parents.size() == 1u);
+    CHECK(section_output.at(1).parents.at(0) == "section");
+}
+
 TEST_CASE("StringBased: Quotes", "[config]") {
     std::stringstream ofile;
 

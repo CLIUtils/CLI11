@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Skip a UTF-8 byte order mark at the start of a config file, so it no longer
+  becomes part of the first key or section header.
 - Reject non-numeric IPv4 octets in `CLI::ValidIPV4`, such as `true.0.0.1` and
   `2,55.0.0.1`, which were accepted through integer conversion quirks.
 - Fix an out-of-bounds read when an empty string is parsed as a complex number

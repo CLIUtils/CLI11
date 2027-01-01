@@ -366,6 +366,18 @@ CLI11_INLINE std::vector<ConfigItem> ConfigBase::from_config(std::istream &input
     int currentSectionIndex{0};
 
     std::string line_sep_chars{parentSeparatorChar, commentChar, valueDelimiter};
+    // Skip a UTF-8 byte order mark, as written by some editors, so it does
+    // not become part of the first key or section header.
+    if(input.peek() == 0xEF) {
+        char bom[3] = {};
+        input.read(bom, 3);
+        if(!(static_cast<unsigned char>(bom[0]) == 0xEF && static_cast<unsigned char>(bom[1]) == 0xBB &&
+             static_cast<unsigned char>(bom[2]) == 0xBF)) {
+            for(int i = static_cast<int>(input.gcount()) - 1; i >= 0; --i) {
+                input.putback(bom[i]);
+            }
+        }
+    }
     while(getline(input, buffer)) {
         std::vector<std::string> items_buffer;
         std::string name;
